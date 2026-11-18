@@ -95,7 +95,7 @@ public class Reference implements Serializable, IDetachable {
                     String key = n.getProperty("key").getString();
                     JcrValue values[] = n.getProperty("values").getValues();
                     for (JcrValue v : values) {
-                        getParameters().set(key, v.getString());
+                        getParameters().add(key, v.getString());
                     }
                 }
             }

@@ -214,7 +214,7 @@ public abstract class QueryParametersTab extends Panel {
             if (entries != null) {
                 getPageParameters().clearNamed();
                 for (Entry entry : entries) {
-                    getPageParameters().set(entry.key, entry.value);
+                    getPageParameters().add(entry.key, entry.value);
                 }
             }
         }

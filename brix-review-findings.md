@@ -1,6 +1,6 @@
 # Brix Review-Befunde
 
-Die 11 verbleibenden Befunde aus dem vorliegenden Review sind mit eindeutigen, stabilen IDs von `BRIX-REV-005` bis `BRIX-REV-015` versehen. Die IDs folgen der ursprünglichen Reihenfolge und bleiben bei einer späteren Änderung der Priorität erhalten. BRIX-REV-008 ist behoben; die übrigen 10 Befunde sind offen.
+Die 11 verbleibenden Befunde aus dem vorliegenden Review sind mit eindeutigen, stabilen IDs von `BRIX-REV-005` bis `BRIX-REV-015` versehen. Die IDs folgen der ursprünglichen Reihenfolge und bleiben bei einer späteren Änderung der Priorität erhalten. BRIX-REV-008 und BRIX-REV-009 sind behoben; die übrigen 9 Befunde sind offen.
 
 ## Prüfstand und Umfang
 
@@ -37,6 +37,10 @@ Wird eine hochgeladene Ressource bereits durch eine JCR-Referenz verwendet, entf
 Bei parallelem erstmaligem Zugriff wird `pluginCache` bereits sichtbar, während `pluginByIdCache` noch aufgebaut wird. Ein zweiter Thread überspringt dadurch die Initialisierung und erhält aus `getPluginById()` weiterhin `null`; `getPlugin()` wirft anschließend eine `NullPointerException`. Dieser Ablauf wurde deterministisch reproduziert. Veröffentliche Liste und ID-Zuordnung gemeinsam nach vollständiger Initialisierung, wie bereits im `SitePlugin`-Cache.
 
 ## BRIX-REV-009 — [P2] Erhalte sämtliche Werte mehrwertiger Referenzparameter
+
+**Status:** Behoben. `Reference.load()` und `QueryParametersTab.storeToPageParameters()` übernehmen benannte Parameter mit `add()` statt `set()`, damit verschiedene Werte desselben Namens erhalten bleiben.
+
+**Verifikation:** Neue Regressionstests in `ReferenceLoadTest` und `QueryParametersTabTest` prüfen wiederholtes Laden einschließlich doppelter und leerer Werte sowie das Hinzufügen von Parametern über das Ajax-Formular. Indizierte Parameter bleiben in beiden Abläufen erhalten. Beide Tests reproduzierten den Werteverlust vor der Korrektur. `mvn -o -pl brix-core -am test` besteht nach der Korrektur mit 165 Tests.
 
 **Fundstelle:** `brix-core/src/main/java/org/brixcms/web/reference/Reference.java:95-99`
 

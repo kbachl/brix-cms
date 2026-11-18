@@ -17,13 +17,17 @@ package org.brixcms.web.reference;
 import static org.junit.Assert.assertEquals;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import javax.jcr.Node;
 
 import org.brixcms.BrixNodeModel;
+import org.brixcms.jcr.api.JcrNodeIterator;
 import org.brixcms.jcr.api.JcrProperty;
 import org.brixcms.jcr.api.JcrSession;
+import org.brixcms.jcr.api.JcrValue;
 import org.brixcms.jcr.api.JcrWorkspace;
 import org.brixcms.jcr.wrapper.BrixNode;
 import org.easymock.EasyMock;
@@ -56,6 +60,59 @@ public class ReferenceLoadTest {
         assertEquals("live", model.getWorkspaceName());
 
         EasyMock.verify(typeProperty, nodeProperty, session, workspace);
+    }
+
+    @Test
+    public void loadPreservesAllNamedParameterValuesOnRepeatedLoads() {
+        JcrNodeIterator nodes = EasyMock.createMock(JcrNodeIterator.class);
+        JcrProperty typeProperty = EasyMock.createMock(JcrProperty.class);
+        JcrProperty keyProperty = EasyMock.createMock(JcrProperty.class);
+        JcrProperty valuesProperty = EasyMock.createMock(JcrProperty.class);
+        List<String> expected = List.of("red", "blue", "red", "");
+        JcrValue[] values = new JcrValue[expected.size()];
+        for (int i = 0; i < values.length; i++) {
+            values[i] = EasyMock.createMock(JcrValue.class);
+            EasyMock.expect(values[i].getString()).andReturn(expected.get(i)).times(2);
+            EasyMock.replay(values[i]);
+        }
+        StubBrixNode parameter = new StubBrixNode(null);
+        parameter.putProperty("key", keyProperty);
+        parameter.putProperty("values", valuesProperty);
+        StubBrixNode source = new StubBrixNode(null) {
+            @Override
+            public boolean hasNode(String relPath) {
+                return "parameter".equals(relPath);
+            }
+
+            @Override
+            public JcrNodeIterator getNodes(String namePattern) {
+                assertEquals("parameter", namePattern);
+                return nodes;
+            }
+        };
+        source.putProperty("type", typeProperty);
+        EasyMock.expect(typeProperty.getString()).andReturn("URL").times(2);
+        EasyMock.expect(keyProperty.getString()).andReturn("filter").times(2);
+        EasyMock.expect(valuesProperty.getValues()).andReturn(values).times(2);
+        EasyMock.expect(nodes.hasNext()).andReturn(true).andReturn(false).andReturn(true).andReturn(false);
+        EasyMock.expect(nodes.nextNode()).andReturn(parameter).times(2);
+        EasyMock.replay(nodes, typeProperty, keyProperty, valuesProperty);
+
+        Reference reference = new Reference();
+        reference.getParameters().set("obsolete", "old");
+        reference.getParameters().set(0, "path");
+        for (int i = 0; i < 2; i++) {
+            reference.load(source);
+            assertEquals(expected, reference.getParameters().getValues("filter").stream()
+                    .map(value -> value.toString()).toList());
+            assertEquals(Set.of("filter"), reference.getParameters().getNamedKeys());
+            assertEquals("path", reference.getParameters().get(0).toString());
+        }
+
+        EasyMock.verify(nodes, typeProperty, keyProperty, valuesProperty);
+        for (JcrValue value : values) {
+            EasyMock.verify(value);
+        }
     }
 
     private static class StubBrixNode extends BrixNode {

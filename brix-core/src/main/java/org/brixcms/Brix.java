@@ -108,8 +108,7 @@ public abstract class Brix {
       */
 
     private AuthorizationStrategy authorizationStrategy = null;
-    private volatile Collection<Plugin> pluginCache;
-    private volatile Map<String, Plugin> pluginByIdCache;
+    private volatile PluginCache pluginCache;
 
     public static Brix get() {
         Application application = Application.get();
@@ -398,7 +397,7 @@ public abstract class Brix {
         if (id == null) {
             throw new IllegalArgumentException("Argument 'id' may not be null.");
         }
-        return getPluginById().get(id);
+        return getPluginCache().byId.get(id);
     }
 
     public final WorkspaceManager getWorkspaceManager() {
@@ -478,39 +477,41 @@ public abstract class Brix {
     }
 
     public final Collection<Plugin> getPlugins() {
-        Collection<Plugin> cache = pluginCache;
+        return getPluginCache().plugins;
+    }
+
+    private PluginCache getPluginCache() {
+        PluginCache cache = pluginCache;
         if (cache == null) {
             synchronized (this) {
                 cache = pluginCache;
                 if (cache == null) {
-                    Collection<Plugin> plugins = config.getRegistry().lookupCollection(Plugin.POINT);
-                    cache = List.copyOf(plugins);
+                    cache = new PluginCache(config.getRegistry().lookupCollection(Plugin.POINT));
+                    // Publish the list and ID map together, only after both are complete.
                     pluginCache = cache;
-
-                    Map<String, Plugin> byId = new HashMap<String, Plugin>(cache.size());
-                    for (Plugin plugin : cache) {
-                        byId.putIfAbsent(plugin.getId(), plugin);
-                    }
-                    pluginByIdCache = Collections.unmodifiableMap(byId);
                 }
             }
         }
         return cache;
     }
 
-    private Map<String, Plugin> getPluginById() {
-        Map<String, Plugin> byId = pluginByIdCache;
-        if (byId == null) {
-            getPlugins();
-            byId = pluginByIdCache;
-        }
-        return byId;
-    }
-
     private void invalidatePluginCache() {
         synchronized (this) {
             pluginCache = null;
-            pluginByIdCache = null;
+        }
+    }
+
+    private static final class PluginCache {
+        private final List<Plugin> plugins;
+        private final Map<String, Plugin> byId;
+
+        private PluginCache(Collection<Plugin> plugins) {
+            this.plugins = List.copyOf(plugins);
+            Map<String, Plugin> byId = new HashMap<String, Plugin>(this.plugins.size());
+            for (Plugin plugin : this.plugins) {
+                byId.putIfAbsent(plugin.getId(), plugin);
+            }
+            this.byId = Collections.unmodifiableMap(byId);
         }
     }
 

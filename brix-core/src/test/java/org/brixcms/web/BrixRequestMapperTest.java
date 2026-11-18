@@ -7,6 +7,9 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import java.lang.reflect.Method;
+import java.util.List;
+
 import javax.jcr.Node;
 
 import org.apache.wicket.WicketRuntimeException;
@@ -25,6 +28,7 @@ import org.apache.wicket.request.component.IRequestablePage;
 import org.apache.wicket.request.cycle.RequestCycle;
 import org.apache.wicket.request.http.WebRequest;
 import org.apache.wicket.request.mapper.parameter.PageParameters;
+import org.apache.wicket.util.tester.WicketTester;
 import org.brixcms.Brix;
 import org.brixcms.Path;
 import org.brixcms.auth.AuthorizationStrategy;
@@ -42,6 +46,68 @@ import org.easymock.EasyMock;
 import org.junit.Test;
 
 public class BrixRequestMapperTest {
+    @Test
+    public void indexedParametersUsePathDecodingAndNamedParametersKeepQueryDecoding() throws Exception {
+        WicketTester tester = new WicketTester();
+        try {
+            BrixRequestMapper mapper = new BrixRequestMapper(null, new HttpsConfig(80, 443));
+            BrixPageParameters parameters = decodeParameters(mapper,
+                    Url.parse("search/a%2Bb/C++/two%20words/100%25/a%2Fb/%252B/%C3%A4"
+                            + "?filter=red&filter=blue&q=a+b&literal=a%2Bb"));
+
+            List<String> expected = List.of("a+b", "C++", "two words", "100%", "a/b", "%2B", "ä");
+            assertEquals(expected.size(), parameters.getIndexedCount());
+            for (int i = 0; i < expected.size(); i++) {
+                assertEquals(expected.get(i), parameters.get(i).toString());
+            }
+            assertEquals(List.of("red", "blue"), parameters.getValues("filter").stream()
+                    .map(value -> value.toString()).toList());
+            assertEquals("a b", parameters.get("q").toString());
+            assertEquals("a+b", parameters.get("literal").toString());
+        } finally {
+            tester.destroy();
+        }
+    }
+
+    @Test
+    public void generatedIndexedParametersRoundTripWithoutChangingTheirValues() throws Exception {
+        WicketTester tester = new WicketTester();
+        try {
+            BrixRequestMapper mapper = new BrixRequestMapper(null, new HttpsConfig(80, 443));
+            BrixPageParameters original = new BrixPageParameters();
+            List<String> values = List.of("a+b", "C++", "two words", "100%", "a/b", "%2B", "ä");
+            for (int i = 0; i < values.size(); i++) {
+                original.set(i, values.get(i));
+            }
+            original.add("filter", "red");
+            original.add("filter", "blue");
+            original.add("q", "a+b c");
+            BrixNodeRequestHandler handler = new BrixNodeRequestHandler(() -> null, original) {
+                @Override
+                public String getNodeURL() {
+                    return "/search";
+                }
+            };
+
+            Url generated = mapper.mapHandler(handler);
+            assertEquals(values, generated.getSegments().subList(1, generated.getSegments().size()));
+            BrixPageParameters decoded = decodeParameters(mapper, Url.parse(generated.toString()));
+            assertEquals(original.getIndexedCount(), decoded.getIndexedCount());
+            for (int i = 0; i < values.size(); i++) {
+                assertEquals(values.get(i), decoded.get(i).toString());
+            }
+            assertEquals(original.getAllNamed(), decoded.getAllNamed());
+        } finally {
+            tester.destroy();
+        }
+    }
+
+    private static BrixPageParameters decodeParameters(BrixRequestMapper mapper, Url url) throws Exception {
+        Method method = BrixRequestMapper.class.getDeclaredMethod("createBrixPageParams", Url.class, Path.class);
+        method.setAccessible(true);
+        return (BrixPageParameters) method.invoke(mapper, url, new Path("/search"));
+    }
+
     @Test
     public void malformedNamespaceNameIsDetectedBeforeJcrLookup() {
         Path malformedPath = new Path(

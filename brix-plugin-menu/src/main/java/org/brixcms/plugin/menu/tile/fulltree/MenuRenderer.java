@@ -67,6 +67,10 @@ public class MenuRenderer extends AbstractMenuRenderer {
         }
         response.write(">");
         List<ChildEntry> childEntryList = menu.getRoot().getChildren();
+        if (childEntryList.isEmpty()) {
+            response.write("</ul>");
+            return;
+        }
         ChildEntry firstEntry = childEntryList.get(0);
         ChildEntry lastEntry = childEntryList.get(childEntryList.size() - 1);
         for (ChildEntry entry : childEntryList) {

@@ -1,6 +1,6 @@
 # Brix Review-Befunde
 
-Die 11 verbleibenden Befunde aus dem vorliegenden Review sind mit eindeutigen, stabilen IDs von `BRIX-REV-005` bis `BRIX-REV-015` versehen. Die IDs folgen der ursprünglichen Reihenfolge und bleiben bei einer späteren Änderung der Priorität erhalten. BRIX-REV-008 und BRIX-REV-009 sind behoben; die übrigen 9 Befunde sind offen.
+Die 11 verbleibenden Befunde aus dem vorliegenden Review sind mit eindeutigen, stabilen IDs von `BRIX-REV-005` bis `BRIX-REV-015` versehen. Die IDs folgen der ursprünglichen Reihenfolge und bleiben bei einer späteren Änderung der Priorität erhalten. BRIX-REV-008, BRIX-REV-009, BRIX-REV-011 und BRIX-REV-012 sind behoben. BRIX-REV-010 und BRIX-REV-013 sind für den angegebenen Einsatz nicht relevant; die übrigen 5 Befunde sind offen.
 
 ## Prüfstand und Umfang
 
@@ -48,11 +48,17 @@ Enthält eine gespeicherte Referenz mehrere Werte desselben Parameters, etwa `fi
 
 ## BRIX-REV-010 — [P2] Behalte das Mount-Präfix beim Kürzen von Index-URLs
 
+**Status:** Für den angegebenen Einsatz nicht relevant: Das CMS wird laut Nutzer immer am Root eingebunden. Keine Codeänderung.
+
 **Fundstelle:** `brix-core/src/main/java/org/brixcms/config/PrefixUriMapper.java:70-74`
 
 Bei einem Mount-Präfix wie `/cms` wird für `/docs/index.brix` zunächst korrekt `/cms/docs/index.brix` aufgebaut, anschließend aber durch den gekürzten ursprünglichen Knotenpfad ersetzt. Das Ergebnis ist reproduzierbar `/docs` statt `/cms/docs`; generierte Links verlassen damit den CMS-Mount. Entferne den Indexnamen vom bereits zusammengesetzten `uriPath`.
 
 ## BRIX-REV-011 — [P2] Dekodiere Pfadparameter ohne Formularkodierungsregeln
+
+**Status:** Behoben. Indizierte Parameter werden mit Wickets Pfad-Dekodierung eingelesen und mit dessen Pfad-Kodierung in Links geschrieben. Pluszeichen bleiben erhalten, Leerzeichen werden als `%20` kodiert. Die Verarbeitung benannter Queryparameter bleibt unverändert. Bestehende Pfadparameter mit einem unkodierten `+` werden nun als echtes Plus gelesen; für Leerzeichen ist `%20` erforderlich.
+
+**Verifikation:** Zwei neue Tests in `BrixRequestMapperTest` prüfen eingehende URLs und den Weg von generierten Links zurück zu Parametern, einschließlich Pluszeichen, Leerzeichen, Umlauten, Prozentzeichen, kodierten Schrägstrichen und mehrwertigen Queryparametern. Beide Tests scheiterten vor der Korrektur. `mvn -o -pl brix-plugin-menu -am test` besteht nach den Korrekturen für 011 und 012 mit 168 Tests.
 
 **Fundstelle:** `brix-core/src/main/java/org/brixcms/web/BrixRequestMapper.java:313-315`
 
@@ -60,11 +66,17 @@ Ein indizierter Parameter mit einem Pluszeichen wird verändert: `/secure/a%2Bb`
 
 ## BRIX-REV-012 — [P2] Behandle leere Menüs vor dem Zugriff auf Listenelemente
 
+**Status:** Behoben. Der Full-Tree-Renderer gibt für ein Menü ohne Einträge ein leeres `<ul>` mit der konfigurierten CSS-Klasse aus und beendet die Verarbeitung vor dem Zugriff auf Listenelemente.
+
+**Verifikation:** `MenuRendererTest` rendert ein gespeichertes leeres Menü mit WicketTester. Vor der Korrektur scheiterte das Rendern mit einer `IndexOutOfBoundsException`; danach wird `<ul class="navigation"></ul>` ausgegeben. `mvn -o -pl brix-plugin-menu -am test` besteht mit 168 Tests.
+
 **Fundstelle:** `brix-plugin-menu/src/main/java/org/brixcms/plugin/menu/tile/fulltree/MenuRenderer.java:69-71`
 
 Ein gespeichertes Menü ohne Einträge ist zulässig, etwa direkt nach dem Anlegen oder nach dem Entfernen des letzten Eintrags. Der Full-Tree-Renderer greift trotzdem auf Element 0 zu und wirft reproduzierbar eine `IndexOutOfBoundsException`; jede Seite mit diesem Menü kann dadurch nicht mehr gerendert werden. Gib bei einer leeren Liste ein leeres Menü aus, bevor erster und letzter Eintrag bestimmt werden.
 
 ## BRIX-REV-013 — [P2] Prüfe Sichtbarkeitsrechte auch für oberste Menüeinträge
+
+**Status:** Vom Nutzer als im praktischen Einsatz nicht relevant eingestuft. Keine Codeänderung.
 
 **Fundstelle:** `brix-plugin-menu/src/main/java/org/brixcms/plugin/menu/tile/fulltree/MenuRenderer.java:72-74`
 

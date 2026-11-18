@@ -15,7 +15,6 @@
 package org.brixcms.web;
 
 import java.io.UnsupportedEncodingException;
-import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.util.Iterator;
 import java.util.List;
@@ -60,6 +59,8 @@ import org.apache.wicket.request.mapper.info.PageInfo;
 import org.apache.wicket.request.mapper.parameter.INamedParameters;
 import org.apache.wicket.request.mapper.parameter.INamedParameters.NamedPair;
 import org.apache.wicket.request.mapper.parameter.PageParameters;
+import org.apache.wicket.util.encoding.UrlDecoder;
+import org.apache.wicket.util.encoding.UrlEncoder;
 import org.apache.wicket.util.lang.Args;
 import org.apache.wicket.util.string.StringValue;
 import org.apache.wicket.util.visit.IVisit;
@@ -311,7 +312,7 @@ public class BrixRequestMapper extends AbstractComponentMapper {
             Path remaining = new Path(requestPath.toString(), false).toRelative(nodePath);
             int i = 0;
             for (String s : remaining) {
-                parameters.set(i, urlDecode(s));
+                parameters.set(i, UrlDecoder.PATH_INSTANCE.decode(s, url.getCharset()));
                 ++i;
             }
         }
@@ -342,21 +343,6 @@ public class BrixRequestMapper extends AbstractComponentMapper {
             }
         }
         return false;
-    }
-
-    /**
-     * Returns a decoded value of the given value
-     *
-     * @param value
-     * @return Decodes the value
-     */
-    private static String urlDecode(String value) {
-        try {
-            value = URLDecoder.decode(value, Application.get().getRequestCycleSettings().getResponseRequestEncoding());
-        } catch (UnsupportedEncodingException ex) {
-            log.error("error decoding parameter", ex);
-        }
-        return value;
     }
 
     private static boolean isNumber(String string) {
@@ -509,7 +495,8 @@ public class BrixRequestMapper extends AbstractComponentMapper {
             final String s = value.toString();
 
             if (s != null) {
-                builder.append(urlEncode(s));
+                builder.append(UrlEncoder.PATH_INSTANCE.encode(s,
+                        Application.get().getRequestCycleSettings().getResponseRequestEncoding()));
             }
         }
 

@@ -164,16 +164,16 @@ Abnahmekriterien:
 
 ### Menü-Selektion nur einmal pro Rendering berechnen
 
-`brix-plugin-menu/src/main/java/org/brixcms/plugin/menu/tile/fulltree/MenuRenderer.java`
-berechnet die vollständige Menge ausgewählter Menüpunkte derzeit innerhalb der
-Schleife über die Root-Einträge erneut.
+**In Brix erledigt; app-shop-Abgleich noch offen.**
 
-- `getSelectedItems(menu)` einmal vor der Schleife ausführen und das Ergebnis
-  wiederverwenden.
-- Das bestehende Verhalten für ausgewählte und geöffnete Menüzweige mit Tests
-  absichern.
-- Die entsprechende app-shop-Implementierung im whiskyworld-Repository bei der
-  Anpassung mitprüfen.
+`brix-plugin-menu/src/main/java/org/brixcms/plugin/menu/tile/fulltree/MenuRenderer.java`
+berechnet die vollständige Menge ausgewählter Menüpunkte einmal vor der Schleife
+über die Root-Einträge und verwendet das Ergebnis für dieses Rendering wieder.
+
+- Ein Regressionstest sichert die einmalige Berechnung, die Auswahlmarkierung von
+  Einträgen und Elternzweigen sowie die Neuberechnung beim nächsten Rendering ab.
+- Die entsprechende app-shop-Implementierung im whiskyworld-Repository bleibt
+  separat zu prüfen.
 
 ### Fast-Path für virtuelle app-shop-Katalog-URLs prüfen
 

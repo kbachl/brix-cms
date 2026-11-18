@@ -73,8 +73,9 @@ public class MenuRenderer extends AbstractMenuRenderer {
         }
         ChildEntry firstEntry = childEntryList.get(0);
         ChildEntry lastEntry = childEntryList.get(childEntryList.size() - 1);
+        Set<ChildEntry> selectedItems = getSelectedItems(menu);
         for (ChildEntry entry : childEntryList) {
-            renderEntry(entry, adapter, response, getSelectedItems(menu), firstEntry.equals(entry), lastEntry.equals(entry));
+            renderEntry(entry, adapter, response, selectedItems, firstEntry.equals(entry), lastEntry.equals(entry));
         }
         response.write("</ul>");
     }

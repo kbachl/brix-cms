@@ -3,11 +3,11 @@
     <applicationMonitor updateTrigger="mbean" pollingRate="1h" dropinsEnabled="false"/>
 
     <featureManager>
-        <feature>jakartaee-10.0</feature>
+        <feature>jakartaee-11.0</feature>
         <feature>adminCenter-1.0</feature>
     </featureManager>
 
-    <httpEndpoint id="defaultHttpEndpoint" host="*" httpPort="9080" httpsPort="9443">
+    <httpEndpoint id="defaultHttpEndpoint" host="localhost" httpPort="9080" httpsPort="9443">
         <!--        <httpOptions responseBufferSize="65536"/>-->
         <httpOptions responseBufferSize="65536" maxKeepAliveRequests="-1" persistConnection="true"/>
     </httpEndpoint>

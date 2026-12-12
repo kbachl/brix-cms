@@ -19,6 +19,10 @@
         Wicket Web Application
     </description>
 
+	<properties>
+		<derby.version>10.17.1.0</derby.version>
+	</properties>
+
 	<build>
 		<finalName>brixdemo</finalName>
 		<resources>
@@ -50,27 +54,6 @@
 			</testResource>
 		</testResources>
 		<plugins>
-<!--			<plugin>-->
-<!--				<groupId>org.eclipse.jetty</groupId>-->
-<!--    			<artifactId>jetty-maven-plugin</artifactId>-->
-<!--				<version>${jetty.version}</version>-->
-<!--				<configuration>-->
-<!--					<contextPath>/brixdemo</contextPath>-->
-<!--					<connectors>-->
-<!--						<connector implementation="org.eclipse.jetty.server.nio.SelectChannelConnector">-->
-<!--							<port>8080</port>-->
-<!--							<maxIdleTime>3600000</maxIdleTime>-->
-<!--						</connector>-->
-<!--						<connector implementation="org.eclipse.jetty.server.ssl.SslSocketConnector">-->
-<!--							<port>8443</port>-->
-<!--							<maxIdleTime>3600000</maxIdleTime>-->
-<!--							<keystore>${project.build.directory}/brixdemo/WEB-INF/keystore</keystore>-->
-<!--							<password>password</password>-->
-<!--							<keyPassword>password</keyPassword>-->
-<!--						</connector>-->
-<!--					</connectors>-->
-<!--				</configuration>-->
-<!--			</plugin>-->
 			<plugin>
 				<artifactId>maven-eclipse-plugin</artifactId>
 				<configuration>
@@ -79,17 +62,16 @@
 			</plugin>
 			<plugin>
 				<artifactId>maven-war-plugin</artifactId>
-				<version>3.4.0</version>
 			</plugin>
 			<plugin>
 				<groupId>io.openliberty.tools</groupId>
 				<artifactId>liberty-maven-plugin</artifactId>
-				<version>3.10.3</version>
+				<version>3.12.5</version>
 				<configuration>
 					<runtimeArtifact>
 						<groupId>io.openliberty</groupId>
 						<artifactId>openliberty-runtime</artifactId>
-						<version>25.0.0.11</version>
+						<version>26.0.0.11</version>
 						<type>zip</type>
 					</runtimeArtifact>
 					<looseApplication>true</looseApplication>
@@ -102,7 +84,6 @@
         <dependency>
             <groupId>jakarta.servlet</groupId>
             <artifactId>jakarta.servlet-api</artifactId>
-            <version>5.0.0</version>
             <scope>provided</scope>
         </dependency>
 		<dependency>
@@ -133,6 +114,19 @@
 			<groupId>org.brixcms</groupId>
 			<artifactId>brix-jackrabbit</artifactId>
 		</dependency>
+		<!-- The demo repository uses Derby. EmbeddedDriver is in derbytools. -->
+		<dependency>
+			<groupId>org.apache.derby</groupId>
+			<artifactId>derby</artifactId>
+			<version>${derby.version}</version>
+			<scope>runtime</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.apache.derby</groupId>
+			<artifactId>derbytools</artifactId>
+			<version>${derby.version}</version>
+			<scope>runtime</scope>
+		</dependency>
 
 		<!--<dependency> -->
 		<!--<groupId>org.brixcms</groupId> -->
@@ -158,16 +152,17 @@
 			<scope>test</scope>
 		</dependency>
         <dependency>
+            <groupId>org.eclipse.jetty.ee11</groupId>
+            <artifactId>jetty-ee11-webapp</artifactId>
+            <version>${jetty.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>org.eclipse.jetty</groupId>
             <artifactId>jetty-jmx</artifactId>
             <version>${jetty.version}</version>
+            <scope>test</scope>
         </dependency>
-
-<!--        <dependency>-->
-<!--            <groupId>org.eclipse.jetty</groupId>-->
-<!--            <artifactId>jetty-webapp</artifactId>-->
-<!--            <version>${jetty.version}</version>-->
-<!--        </dependency>-->
 		<!--+ | LOGGING + -->
 		<dependency>
 			<groupId>org.slf4j</groupId>

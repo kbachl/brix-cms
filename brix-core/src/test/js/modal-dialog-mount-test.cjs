@@ -13,12 +13,12 @@ const body = container();
 const form = container();
 function jQuery(element) {
     return {
-        on(event, handler) { removals.set(element, handler); },
-        remove() { element.parent = null; }
+        on(event, handler) { removals.set(element, handler); }
     };
 }
 jQuery.event = { special: {} };
 const context = { window: {}, jQuery, requestAnimationFrame: callback => frames.push(callback),
+    Wicket: { DOM: { remove(element) { element.parent = null; } } },
     document: { body, getElementById: id => hosts.get(id), addEventListener() {} }
 };
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../main/java/org/brixcms/web/BrixModalDialog.js'), 'utf8'), context);

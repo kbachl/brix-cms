@@ -17,8 +17,9 @@ const first = element('first');
 const middle = element('middle');
 const last = element('last');
 const hidden = element('hidden', { getClientRects: () => [] });
+const invisible = element('invisible', { visibility: 'hidden' });
 const disabled = element('disabled', { matches: () => true });
-const overlay = element('overlay', { querySelectorAll: () => [first, middle, last, hidden, disabled] });
+const overlay = element('overlay', { querySelectorAll: () => [first, middle, last, hidden, invisible, disabled] });
 
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../main/java/org/brixcms/web/BrixModalDialog.js'), 'utf8'), {
     window: {},
@@ -27,7 +28,7 @@ vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../main/java/org/bri
         assert.equal(capture, true);
         onKeydown = handler;
     } },
-    getComputedStyle: () => ({ visibility: 'visible' })
+    getComputedStyle: element => ({ visibility: element.visibility || 'visible' })
 });
 
 function press(target, shiftKey = false, key = 'Tab') {

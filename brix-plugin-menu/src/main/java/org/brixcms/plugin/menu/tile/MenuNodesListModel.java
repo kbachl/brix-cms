@@ -38,8 +38,7 @@ public final class MenuNodesListModel extends LoadableDetachableModel<List<BrixN
 
 
     @Override
-    public void detach() {
-        super.detach();
+    protected void onDetachAlways() {
         workspaceNodeModel.detach();
     }
 

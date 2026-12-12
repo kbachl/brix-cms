@@ -46,7 +46,7 @@
 
 	<properties>
 		<!-- brix version is now set here -->
-		<revision>10.24.0</revision>
+		<revision>11.0.0</revision>
 		<changelist></changelist>
 
 		<maven.compiler.release>25</maven.compiler.release>
@@ -58,13 +58,14 @@
 		<deployment.disabled>false</deployment.disabled>
 		<sources.disabled>false</sources.disabled>
 
-		<wicket.version>10.9.1</wicket.version>
-		<inmethod.grid.version>10.9.2</inmethod.grid.version>
-		<jetty.version>11.0.26</jetty.version>
+		<wicket.version>11.0.0</wicket.version>
+		<inmethod.grid.version>11.0.0</inmethod.grid.version>
+		<jetty.version>12.1.16</jetty.version>
 		<htmllexer.version>2.1</htmllexer.version>
 		<jackrabbit.version>2.22.3</jackrabbit.version>
 		<jackrabbit.oak-api.version>1.82.0</jackrabbit.oak-api.version>
-		<servlet-api.version>6.0.0</servlet-api.version>
+		<servlet-api.version>6.1.0</servlet-api.version>
+		<slf4j.version>2.0.20</slf4j.version>
 	</properties>
 
 	<dependencyManagement>
@@ -264,30 +265,23 @@
 			<dependency>
 				<groupId>org.slf4j</groupId>
 				<artifactId>slf4j-api</artifactId>
-				<version>2.0.18</version>
+				<version>${slf4j.version}</version>
 			</dependency>
 			<dependency>
 				<groupId>org.slf4j</groupId>
 				<artifactId>slf4j-reload4j</artifactId>
-				<version>2.0.18</version>
+				<version>${slf4j.version}</version>
 			</dependency>
 			<dependency>
 				<groupId>org.slf4j</groupId>
 				<artifactId>jcl-over-slf4j</artifactId>
-				<version>2.0.18</version>
+				<version>${slf4j.version}</version>
 			</dependency>
 			<dependency>
 				<groupId>org.apache.logging.log4j</groupId>
 				<artifactId>log4j-core</artifactId>
 				<version>2.26.1</version>
 			</dependency>
-
-			<!--+ | JETTY + -->
-            <dependency>
-                <groupId>org.eclipse.jetty</groupId>
-                <artifactId>jetty-webapp</artifactId>
-                <version>${jetty.version}</version>
-            </dependency>
 
 			<!--+ | UNIT TESTING + -->
 			<dependency>
@@ -299,13 +293,7 @@
 			<dependency>
 				<groupId>org.easymock</groupId>
 				<artifactId>easymock</artifactId>
-				<version>2.3</version>
-				<scope>test</scope>
-			</dependency>
-			<dependency>
-				<groupId>org.easymock</groupId>
-				<artifactId>easymockclassextension</artifactId>
-				<version>2.2.2</version>
+				<version>5.7.0</version>
 				<scope>test</scope>
 			</dependency>
 			<dependency>
@@ -363,7 +351,7 @@
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-enforcer-plugin</artifactId>
-				<version>3.6.3</version>
+				<version>3.7.0</version>
 				<executions>
 					<execution>
 						<id>enforce-maven</id>
@@ -387,7 +375,7 @@
 			<plugin>
 				<groupId>org.codehaus.mojo</groupId>
 				<artifactId>flatten-maven-plugin</artifactId>
-				<version>1.5.0</version>
+				<version>1.8.0</version>
 				<configuration>
 					<updatePomFile>true</updatePomFile>
 				</configuration>
@@ -411,7 +399,7 @@
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-javadoc-plugin</artifactId>
-				<version>3.3.1</version>
+				<version>3.12.0</version>
 				<configuration>
 					<detectOfflineLinks>false</detectOfflineLinks>
 					<minmemory>128m</minmemory>
@@ -419,10 +407,10 @@
 					<notimestamp>true</notimestamp>
 					<quiet>true</quiet>
 					<links>
-						<link>https://docs.oracle.com/en/java/javase/11/docs/api/</link>
-						<link>https://javaee.github.io/javaee-spec/javadocs/</link>
-						<link>https://ci.apache.org/projects/wicket/apidocs/9.x</link>
-						<link>https://docs.spring.io/spring/docs/3.0.x/javadoc-api</link>
+						<link>https://docs.oracle.com/en/java/javase/25/docs/api/</link>
+						<link>https://jakarta.ee/specifications/platform/11/apidocs/</link>
+						<link>https://nightlies.apache.org/wicket/apidocs/11.x/</link>
+						<link>https://docs.spring.io/spring-framework/docs/7.0.x/javadoc-api/</link>
 						<link>https://logback.qos.ch/apidocs</link>
 					</links>
 					<failOnError>false</failOnError>
@@ -441,7 +429,6 @@
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-deploy-plugin</artifactId>
-				<version>2.8.1</version>
 				<configuration>
 					<skip>${deployment.disabled}</skip>
 				</configuration>
@@ -467,17 +454,17 @@
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-source-plugin</artifactId>
-					<version>2.4</version>
+					<version>3.4.0</version>
 				</plugin>
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-assembly-plugin</artifactId>
-					<version>2.5.5</version>
+					<version>3.8.0</version>
 				</plugin>
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-compiler-plugin</artifactId>
-					<version>3.15.0</version>
+					<version>3.16.0</version>
 					<configuration>
 						<debug>true</debug>
 						<showDeprecation>true</showDeprecation>
@@ -489,7 +476,7 @@
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-eclipse-plugin</artifactId>
-					<version>2.9</version>
+					<version>2.10</version>
 					<configuration>
 						<downloadSources>true</downloadSources>
 						<additionalProjectnatures>
@@ -503,7 +490,7 @@
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-help-plugin</artifactId>
-					<version>2.2</version>
+					<version>3.5.1</version>
 				</plugin>
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
@@ -513,7 +500,7 @@
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-jar-plugin</artifactId>
-					<version>2.6</version>
+					<version>3.5.1</version>
 					<configuration>
 						<archive>
 							<index>true</index>
@@ -538,12 +525,12 @@
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-resources-plugin</artifactId>
-					<version>2.7</version>
+					<version>3.5.0</version>
 				</plugin>
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-surefire-plugin</artifactId>
-					<version>3.5.5</version>
+					<version>3.6.1</version>
 					<configuration>
 						<includes>
 							<include>**/*Test.java</include>
@@ -555,7 +542,7 @@
 				<plugin>
 					<groupId>org.codehaus.mojo</groupId>
 					<artifactId>animal-sniffer-maven-plugin</artifactId>
-					<version>1.14</version>
+					<version>1.28</version>
 					<executions>
 						<execution>
 							<id>animal-sniff-dependencies</id>
@@ -567,19 +554,19 @@
 					</executions>
 				</plugin>
 				<plugin>
-					<groupId>org.eclipse.jetty</groupId>
-					<artifactId>jetty-maven-plugin</artifactId>
+					<groupId>org.eclipse.jetty.ee11</groupId>
+					<artifactId>jetty-ee11-maven-plugin</artifactId>
 					<version>${jetty.version}</version>
 				</plugin>
 				<plugin>
 					<groupId>org.ops4j</groupId>
 					<artifactId>maven-pax-plugin</artifactId>
-					<version>1.5</version>
+					<version>1.6.0</version>
 				</plugin>
 				<plugin>
 					<groupId>net.alchim31.maven</groupId>
 					<artifactId>scala-maven-plugin</artifactId>
-					<version>3.2.2</version>
+					<version>4.9.2</version>
 					<executions>
 						<execution>
 							<id>scala-compile-first</id>
@@ -674,32 +661,32 @@
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-clean-plugin</artifactId>
-					<version>2.6.1</version>
+					<version>3.5.0</version>
 				</plugin>
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-deploy-plugin</artifactId>
-					<version>2.8.2</version>
+					<version>3.2.0</version>
 				</plugin>
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-install-plugin</artifactId>
-					<version>2.5.2</version>
+					<version>3.2.0</version>
 				</plugin>
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-site-plugin</artifactId>
-					<version>3.4</version>
+					<version>3.22.0</version>
 				</plugin>
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-war-plugin</artifactId>
-					<version>3.4.0</version>
+					<version>3.5.1</version>
 				</plugin>
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-release-plugin</artifactId>
-					<version>2.5.2</version>
+					<version>3.3.1</version>
 				</plugin>
 			</plugins>
 		</pluginManagement>

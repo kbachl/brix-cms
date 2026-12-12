@@ -35,6 +35,7 @@ import org.apache.wicket.request.IRequestHandler;
 import org.apache.wicket.request.Url;
 import org.apache.wicket.request.component.IRequestablePage;
 import org.apache.wicket.request.cycle.RequestCycle;
+import org.apache.wicket.resource.JQueryResourceReference;
 import org.brixcms.auth.Action;
 import org.brixcms.auth.Action.Context;
 import org.brixcms.auth.AuthorizationStrategy;
@@ -277,6 +278,12 @@ public abstract class Brix {
         // store brix instance in applicaton's metadata so it can be retrieved
         // easily later
         application.setMetaData(APP_KEY, this);
+
+        // Bootstrap and InMethod Grid still use APIs removed in jQuery 4.
+        var scripts = application.getJavaScriptLibrarySettings();
+        if (scripts.getJQueryReference() == JQueryResourceReference.getV4()) {
+            scripts.setJQueryReference(JQueryResourceReference.getV3());
+        }
 
         /*
            * XXX we are coupling to nodepage plugin here instead of using the

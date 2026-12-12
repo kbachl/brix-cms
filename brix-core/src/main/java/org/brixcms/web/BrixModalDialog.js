@@ -10,7 +10,8 @@ window.BrixModalDialog = {
         jQuery.event.special.brixModalRemove = {
             remove: function (handle) { handle.handler(); }
         };
-        jQuery(host).on("brixModalRemove", function () { jQuery(overlay).remove(); });
+        // Notify Wicket's focus trap when the relocated overlay leaves the DOM.
+        jQuery(host).on("brixModalRemove", function () { Wicket.DOM.remove(overlay); });
         destination.appendChild(overlay);
         requestAnimationFrame(function () {
             const selected = overlay.querySelector(".node-picker tr.imxt-selected");
@@ -22,7 +23,7 @@ window.BrixModalDialog = {
     }
 };
 
-// shortcut: Wicket 10.9.1 calls .trigger() on DOM nodes at Tab boundaries; remove when TrapFocusBehavior is fixed.
+// Wicket's focus trap includes visibility:hidden controls that still occupy space.
 document.addEventListener("keydown", function (event) {
     if (event.key !== "Tab") {
         return;

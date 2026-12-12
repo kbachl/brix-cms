@@ -12,14 +12,6 @@
          * @param {Function} onDrag - handler called during dragging - passed element and mouse deltas
          */
         init: function(element, onDragBegin, onDragEnd, onDrag) {
-
-            if (typeof(onDragBegin) == "undefined")
-                onDragBegin = Wicket.emptyFunction;
-            if (typeof(onDragEnd) == "undefined")
-                onDragEnd = Wicket.emptyFunction;
-            if (typeof(onDrag) == "undefined")
-                onDrag = Wicket.emptyFunction;
-
             element.wicketOnDragBegin = onDragBegin;
             element.wicketOnDrag = onDrag;
             element.wicketOnDragEnd = onDragEnd;
@@ -30,10 +22,7 @@
         },
 
         mouseDownHandler: function(e) {
-            e = Wicket.fixEvent(e);
-
-            var src = e.target || e.srcElement;
-            if (src.tagName != "DIV") {
+            if (e.target.tagName != "DIV") {
                 return;
             }
 
@@ -44,11 +33,8 @@
             // event. Therefore for safari the 'ignore' flag is set on event.
             if (typeof(e.ignore) == "undefined") {
 
-                Wicket.stopEvent(e);
-
-                if (e.preventDefault) {
-                    e.preventDefault();
-                }
+                e.stopPropagation();
+                e.preventDefault();
 
                 element.wicketOnDragBegin(element);
 
@@ -58,14 +44,12 @@
                 element.old_onmousemove = document.onmousemove;
                 element.old_onmouseup = document.onmouseup;
                 element.old_onselectstart = document.onselectstart;
-                element.old_onmouseout = document.onmouseout;
 
                 document.onselectstart = function() {
                     return false;
                 }
                 document.onmousemove = Drag.mouseMove;
                 document.onmouseup = Drag.mouseUp;
-                document.onmouseout = Drag.mouseOut;
 
                 Drag.current = element;
 
@@ -94,7 +78,6 @@
          * @param {Event} e
          */
         mouseMove: function(e) {
-            e = Wicket.fixEvent(e);
             var o = Drag.current;
 
             // this happens sometimes in Safari
@@ -125,7 +108,6 @@
          * @param {Event} e
          */
         mouseUp: function(e) {
-            e = Wicket.fixEvent(e);
             var o = Drag.current;
 
             if (o != null && typeof(o) != "undefined") {
@@ -138,31 +120,11 @@
                 document.onmouseup = o.old_onmouseup;
                 document.onselectstart = o.old_onselectstart;
 
-                document.onmouseout = o.old_onmouseout;
-
                 o.old_mousemove = null;
                 o.old_mouseup = null;
                 o.old_onselectstart = null;
-                o.old_onmouseout = null;
 
                 Drag.current = null;
-            }
-        },
-
-        /**
-         * Called when mouse leaves an element. We need this for firefox, as otherwise
-         * the dragging would continue after mouse leaves the document.
-         * Unfortunately this break dragging in firefox immediately after the mouse leaves
-         * page.
-         */
-        mouseOut: function(e) {
-            if (false && Wicket.Browser.isGecko()) {
-                // other browsers handle this more gracefully
-                e = Wicket.fixEvent(e);
-
-                if (e.target.tagName == "HTML") {
-                    Drag.mouseUp(e);
-                }
             }
         }
 

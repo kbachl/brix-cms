@@ -7,11 +7,14 @@ window.BrixModalDialog = {
         }
         // Leave grid cells and their styles/events, but keep controls in their enclosing form.
         const destination = host.closest("form") || document.body;
-        jQuery.event.special.brixModalRemove = {
-            remove: function (handle) { handle.handler(); }
-        };
-        // Notify Wicket's focus trap when the relocated overlay leaves the DOM.
-        jQuery(host).on("brixModalRemove", function () { Wicket.DOM.remove(overlay); });
+        const removing = Wicket.Event.Topic.DOM_NODE_REMOVING;
+        Wicket.Event.subscribe(removing, function onRemoving(event, element) {
+            if (element.contains(overlay)) {
+                Wicket.Event.unsubscribe(removing, onRemoving);
+            } else if (element.contains(host)) {
+                Wicket.DOM.remove(overlay);
+            }
+        });
         destination.appendChild(overlay);
         requestAnimationFrame(function () {
             const selected = overlay.querySelector(".node-picker tr.imxt-selected");

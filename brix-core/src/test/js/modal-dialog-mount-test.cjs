@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const removals = new Map();
+const removals = new Set();
 const hosts = new Map();
 const frames = [];
 function container() {
@@ -11,14 +11,24 @@ function container() {
 }
 const body = container();
 const form = container();
-function jQuery(element) {
-    return {
-        on(event, handler) { removals.set(element, handler); }
+function remove(element) {
+    const node = {
+        contains(child) {
+            for (let current = child; current; current = current.parent) {
+                if (current === element) return true;
+            }
+            return false;
+        }
     };
+    for (const handler of [...removals]) handler(null, node);
+    element.parent = null;
 }
-jQuery.event = { special: {} };
-const context = { window: {}, jQuery, requestAnimationFrame: callback => frames.push(callback),
-    Wicket: { DOM: { remove(element) { element.parent = null; } } },
+const context = { window: {}, requestAnimationFrame: callback => frames.push(callback),
+    Wicket: { DOM: { remove }, Event: {
+        Topic: { DOM_NODE_REMOVING: 'removing' },
+        subscribe(topic, handler) { assert.equal(topic, 'removing'); removals.add(handler); },
+        unsubscribe(topic, handler) { removals.delete(handler); }
+    } },
     document: { body, getElementById: id => hosts.get(id), addEventListener() {} }
 };
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../main/java/org/brixcms/web/BrixModalDialog.js'), 'utf8'), context);
@@ -36,8 +46,11 @@ frames.shift()();
 assert.equal(scroller.scrollTop, 600, 'the current selection must be brought into view');
 context.window.BrixModalDialog.mount('picker');
 assert.equal(frames.length, 0, 'an already mounted overlay must not be mounted again');
-jQuery.event.special.brixModalRemove.remove({ handler: removals.get(host) });
+remove({});
+assert.equal(overlay.parent, form, 'unrelated updates must leave the dialog open');
+remove(host);
 assert.equal(overlay.parent, null, 'replacing the original component must remove the relocated overlay');
+assert.equal(removals.size, 0);
 
 const plainOverlay = { querySelector: () => null };
 const plainHost = { querySelector: () => plainOverlay, closest: () => null };
@@ -45,6 +58,8 @@ hosts.set('plain', plainHost);
 context.window.BrixModalDialog.mount('plain');
 assert.equal(plainOverlay.parent, body, 'dialogs without an enclosing form use the document body');
 frames.shift()();
-jQuery.event.special.brixModalRemove.remove({ handler: removals.get(plainHost) });
+plainHost.parent = container();
+remove(plainHost.parent);
 assert.equal(plainOverlay.parent, null);
+assert.equal(removals.size, 0);
 console.log('Modal dialog mounting checks passed');

@@ -34,9 +34,9 @@ Getting Started
 Building Brix requires Java 25 and Maven 3.6.3 or newer. Run `mvn clean install` from the repository root to build all modules and execute the test suite.
 
 Brix 11 uses Wicket and WicketStuff 11.0.0 and requires a Jakarta Servlet 6.1 container.
-The admin UI needs jQuery 3 for Bootstrap and InMethod Grid. `Brix.attachTo(application)` switches
-Wicket's built-in jQuery 4 reference to the bundled jQuery 3 for the whole application.
-If you supply a custom jQuery reference, make sure it provides jQuery 3.
+`Brix.attachTo(application)` enables Wicket's native JavaScript Ajax implementation application-wide
+and selects the bundled YUI backend for InMethod Grid. Brix no longer loads jQuery, Bootstrap JavaScript
+or Tether. Custom components that use jQuery must supply it themselves.
 
 - How to [run the demo](https://github.com/brix-cms/brix-cms/wiki/RunningTheDemo)
 - How to [create a custom tile](https://github.com/brix-cms/brix-cms/wiki/GuestBookTileTutorial)

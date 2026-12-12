@@ -28,6 +28,7 @@ import javax.jcr.Session;
 import org.apache.wicket.Application;
 import org.apache.wicket.MetaDataKey;
 import org.apache.wicket.RestartResponseException;
+import org.apache.wicket.ajax.WicketAjaxResourceReference;
 import org.apache.wicket.core.request.handler.IPageRequestHandler;
 import org.apache.wicket.protocol.http.WebApplication;
 import org.apache.wicket.protocol.https.HttpsConfig;
@@ -35,7 +36,6 @@ import org.apache.wicket.request.IRequestHandler;
 import org.apache.wicket.request.Url;
 import org.apache.wicket.request.component.IRequestablePage;
 import org.apache.wicket.request.cycle.RequestCycle;
-import org.apache.wicket.resource.JQueryResourceReference;
 import org.brixcms.auth.Action;
 import org.brixcms.auth.Action.Context;
 import org.brixcms.auth.AuthorizationStrategy;
@@ -68,6 +68,8 @@ import org.brixcms.web.nodepage.PageParametersAwareEnabler;
 import org.brixcms.web.tile.pagetile.PageTile;
 import org.brixcms.workspace.Workspace;
 import org.brixcms.workspace.WorkspaceManager;
+
+import com.inmethod.grid.common.AbstractGrid;
 
 /**
  * TODO doc
@@ -279,11 +281,13 @@ public abstract class Brix {
         // easily later
         application.setMetaData(APP_KEY, this);
 
-        // Bootstrap and InMethod Grid still use APIs removed in jQuery 4.
-        var scripts = application.getJavaScriptLibrarySettings();
-        if (scripts.getJQueryReference() == JQueryResourceReference.getV4()) {
-            scripts.setJQueryReference(JQueryResourceReference.getV3());
-        }
+        application.getJavaScriptLibrarySettings().setWicketAjaxReference(WicketAjaxResourceReference.get());
+        // InMethod Grid otherwise assumes Wicket has loaded jQuery.
+        application.getComponentInitializationListeners().add(component -> {
+            if (component instanceof AbstractGrid<?, ?, ?> grid) {
+                grid.setUseYui(true);
+            }
+        });
 
         /*
            * XXX we are coupling to nodepage plugin here instead of using the

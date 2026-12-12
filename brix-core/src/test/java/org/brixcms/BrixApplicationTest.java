@@ -1,12 +1,16 @@
 package org.brixcms;
 
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
-import org.apache.wicket.request.resource.JavaScriptResourceReference;
-import org.apache.wicket.resource.JQueryResourceReference;
+import org.apache.wicket.ajax.WicketAjaxResourceReference;
 import org.apache.wicket.util.tester.WicketTester;
 import org.brixcms.auth.AuthorizationStrategy;
 import org.brixcms.config.BrixConfig;
+import org.brixcms.plugin.site.picker.reference.QueryParametersTab;
+import org.brixcms.web.admin.res.AdminPanelResources;
+import org.brixcms.web.nodepage.BrixPageParameters;
 import org.junit.After;
 import org.junit.Test;
 
@@ -25,17 +29,29 @@ public class BrixApplicationTest {
     }
 
     @Test
-    public void usesJQuery3ForTheAdminGridByDefault() {
+    public void usesNativeWicketAjax() {
         brix.attachTo(tester.getApplication());
-        assertSame(JQueryResourceReference.getV3(), tester.getApplication().getJavaScriptLibrarySettings().getJQueryReference());
+        var scripts = tester.getApplication().getJavaScriptLibrarySettings();
+        assertSame(WicketAjaxResourceReference.get(), scripts.getWicketAjaxReference());
     }
 
     @Test
-    public void preservesCustomJQueryReference() {
-        var scripts = tester.getApplication().getJavaScriptLibrarySettings();
-        var custom = new JavaScriptResourceReference(getClass(), "custom-jquery.js");
-        scripts.setJQueryReference(custom);
+    public void rendersAdminGridWithoutJQuery() {
         brix.attachTo(tester.getApplication());
-        assertSame(custom, scripts.getJQueryReference());
+        var panel = new QueryParametersTab("parameters") {
+            @Override
+            protected BrixPageParameters getPageParameters() {
+                return new BrixPageParameters();
+            }
+        };
+        panel.add(new AdminPanelResources());
+        tester.startComponentInPage(panel);
+
+        String html = tester.getLastResponse().getDocument();
+        assertTrue(html.contains("wicket-ajax"));
+        assertTrue(html.contains("yahoo"));
+        assertFalse(html.contains("jquery"));
+        assertFalse(html.contains("script-jq"));
+        assertFalse(html.lines().anyMatch(line -> line.contains("<script") && line.contains("bootstrap")));
     }
 }

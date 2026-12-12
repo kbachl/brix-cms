@@ -16,13 +16,25 @@ package org.brixcms.web.tab;
 
 import java.util.List;
 
+import org.apache.wicket.markup.head.IHeaderResponse;
+import org.apache.wicket.markup.head.OnEventHeaderItem;
+
 @SuppressWarnings("serial")
 public class BrixNavbarPanel extends BrixTabbedPanel {
 
     public BrixNavbarPanel(String id, List<IBrixTab> tabs) {
         super(id, sort(tabs));
     }
-    
+
+    @Override
+    public void renderHead(IHeaderResponse response) {
+        super.renderHead(response);
+        response.render(OnEventHeaderItem.forMarkupId("brix-navbar-toggle", "click", """
+                const menu = document.getElementById(this.getAttribute('aria-controls'));
+                this.setAttribute('aria-expanded', menu.classList.toggle('show'));
+                """));
+    }
+
     @Override
     protected String getTabContainerCssClass() {
         return "navbar-nav";

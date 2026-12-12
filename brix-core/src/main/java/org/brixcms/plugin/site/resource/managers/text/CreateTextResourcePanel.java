@@ -58,8 +58,7 @@ public class CreateTextResourcePanel extends BrixGenericPanel<BrixNode> {
             @Override
             public void onSubmit() {
                 if (getContainer().hasNode(fileName)) {
-                    error(getString("fileExists", Model.ofMap(Map.of(
-                            "fileName", fileName))));
+                    error(getString("fileExists", Model.ofMap(Map.of("fileName", fileName))));
                     return;
                 }
 

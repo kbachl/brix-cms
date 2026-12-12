@@ -1,39 +1,39 @@
-/**
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
-
-package org.brixcms.demo.web.dav;
-
-import org.apache.jackrabbit.server.SessionProvider;
-import org.apache.jackrabbit.webdav.AbstractLocatorFactory;
-import org.apache.jackrabbit.webdav.DavLocatorFactory;
-import org.apache.jackrabbit.webdav.server.AbstractWebdavServlet;
-import org.apache.jackrabbit.webdav.simple.SimpleWebdavServlet;
-import org.apache.wicket.Application;
-import org.brixcms.Brix;
-import org.brixcms.Plugin;
-import org.brixcms.SessionAwarePlugin;
-import org.brixcms.demo.web.WicketApplication;
-import org.brixcms.jcr.base.BrixSession;
-import org.brixcms.jcr.base.EventUtil;
-
-import javax.jcr.LoginException;
-import javax.jcr.Repository;
-import javax.jcr.RepositoryException;
-import javax.jcr.Session;
-import jakarta.servlet.ServletException;
-import jakarta.servlet.http.HttpServletRequest;
-
+///**
+// * Licensed under the Apache License, Version 2.0 (the "License");
+// * you may not use this file except in compliance with the License.
+// * You may obtain a copy of the License at
+// *
+// *     http://www.apache.org/licenses/LICENSE-2.0
+// *
+// * Unless required by applicable law or agreed to in writing, software
+// * distributed under the License is distributed on an "AS IS" BASIS,
+// * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// * See the License for the specific language governing permissions and
+// * limitations under the License.
+// */
+//
+//package org.brixcms.demo.web.dav;
+//
+//import org.apache.jackrabbit.server.SessionProvider;
+//import org.apache.jackrabbit.webdav.AbstractLocatorFactory;
+//import org.apache.jackrabbit.webdav.DavLocatorFactory;
+//import org.apache.jackrabbit.webdav.server.AbstractWebdavServlet;
+//import org.apache.jackrabbit.webdav.simple.SimpleWebdavServlet;
+//import org.apache.wicket.Application;
+//import org.brixcms.Brix;
+//import org.brixcms.Plugin;
+//import org.brixcms.SessionAwarePlugin;
+//import org.brixcms.demo.web.WicketApplication;
+//import org.brixcms.jcr.base.BrixSession;
+//import org.brixcms.jcr.base.EventUtil;
+//
+//import javax.jcr.LoginException;
+//import javax.jcr.Repository;
+//import javax.jcr.RepositoryException;
+//import javax.jcr.Session;
+//import jakarta.servlet.ServletException;
+//import jakarta.servlet.http.HttpServletRequest;
+//
 //public class SimpleServlet extends SimpleWebdavServlet {
 //    // XXX NOTE only include leading /
 //    static final String WORKSPACE_ROOT_PATH = "/brix:root/brix:web/brix:site";
@@ -84,8 +84,8 @@ import jakarta.servlet.http.HttpServletRequest;
 //                if (s == null) {
 //                    s = EventUtil.wrapSession(original.getSession(request, rep, workspace));
 //                    for (Plugin p : getBrix().getPlugins()) {
-//                        if (p instanceof SessionAwarePlugin) {
-//                            ((SessionAwarePlugin) p).onWebDavSession(s);
+//                        if (p instanceof SessionAwarePlugin plugin) {
+//                            plugin.onWebDavSession(s);
 //                        }
 //                    }
 //                    request.setAttribute(key, s);

@@ -24,6 +24,8 @@ import org.brixcms.web.nodepage.BrixPageParameters;
 import org.brixcms.web.nodepage.PageParametersAware;
 import org.brixcms.web.nodepage.PageParametersForm;
 
+import java.io.Serial;
+
 /**
  * {@link StatelessStockQuoteTile} panel. This panel demonstrates Brix's stateless tile functionality.
  * <p/>
@@ -37,6 +39,7 @@ import org.brixcms.web.nodepage.PageParametersForm;
  * @author igor.vaynberg
  */
 public class StatelessStockQuotePanel extends Panel implements PageParametersAware {
+    @Serial
     private static final long serialVersionUID = 1L;
 
     /**
@@ -58,7 +61,7 @@ public class StatelessStockQuotePanel extends Panel implements PageParametersAwa
         super(id);
 
         // display value of stock symbol
-        add(new Label("value", new PropertyModel(this, "value")));
+        add(new Label("value", new PropertyModel<String>(this, "value")));
 
         /*
          * notice we use PageParametersForm instead of the regular Form. PageParametersForm is
@@ -71,7 +74,7 @@ public class StatelessStockQuotePanel extends Panel implements PageParametersAwa
         add(form);
 
         // symbol text field
-        form.add(new TextField<String>("symbol", new PropertyModel(this, "symbol")));
+        form.add(new TextField<String>("symbol", new PropertyModel<String>(this, "symbol")));
     }
 
 

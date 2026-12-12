@@ -15,7 +15,9 @@
 package org.brixcms.plugin.site.page.tile;
 
 import org.apache.wicket.Component;
+import org.apache.wicket.MetaDataKey;
 import org.apache.wicket.model.IModel;
+import org.apache.wicket.request.cycle.RequestCycle;
 import org.brixcms.Brix;
 import org.brixcms.jcr.wrapper.BrixNode;
 import org.brixcms.plugin.site.page.PageNode;
@@ -28,6 +30,10 @@ import org.brixcms.web.nodepage.PageParametersAware;
 import org.brixcms.web.tile.unknown.UnknownTile;
 
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.Map;
+import java.util.Objects;
 
 /**
  * Tiles allow the placement of Wicket components on Brix pages and templates. Tile (the class that implements Tile
@@ -100,12 +106,34 @@ public interface Tile {
      * @author ivaynberg
      */
     public static class Helper {
+        private static final MetaDataKey<Map<Brix, Map<String, Tile>>> TILE_TYPES_CACHE_KEY =
+                new MetaDataKey<Map<Brix, Map<String, Tile>>>() {
+                };
+
         public static Collection<Tile> getTiles(Brix brix) {
             final ExtensionPointRegistry registry = brix.getConfig().getRegistry();
             return registry.lookupCollection(Tile.POINT);
         }
 
         public static Tile getTileOfType(String type, Brix brix) {
+            RequestCycle cycle = RequestCycle.get();
+            if (cycle != null) {
+                Map<Brix, Map<String, Tile>> caches = cycle.getMetaData(TILE_TYPES_CACHE_KEY);
+                if (caches == null) {
+                    caches = new IdentityHashMap<>();
+                    cycle.setMetaData(TILE_TYPES_CACHE_KEY, caches);
+                }
+                Map<String, Tile> byType = caches.get(brix);
+                if (byType == null) {
+                    // Keep the registry snapshot local to this request.
+                    byType = new HashMap<>();
+                    for (Tile tile : getTiles(brix)) {
+                        byType.putIfAbsent(Objects.requireNonNull(tile.getTypeName()), tile);
+                    }
+                    caches.put(brix, byType);
+                }
+                return byType.getOrDefault(type, UnknownTile.INSTANCE);
+            }
             for (Tile t : getTiles(brix)) {
                 if (t.getTypeName().equals(type)) {
                     return t;

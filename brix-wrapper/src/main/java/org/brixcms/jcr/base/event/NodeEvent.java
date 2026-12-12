@@ -25,6 +25,7 @@ import javax.jcr.RepositoryException;
  */
 abstract class NodeEvent extends Event {
     final Node node;
+    private String nodePath;
 
     NodeEvent(Node node) {
         this.node = node;
@@ -34,9 +35,27 @@ abstract class NodeEvent extends Event {
         return node;
     }
 
+    protected void setNodePath(String nodePath) {
+        this.nodePath = nodePath;
+    }
+
+    protected String getNodePath() throws RepositoryException {
+        if (nodePath == null) {
+            nodePath = getNode().getPath();
+        }
+        return nodePath;
+    }
+
     @Override
     boolean isAffected(String path) throws RepositoryException {
-        String currentPath = getNode().getPath();
+        String currentPath = getNodePath();
+        if (!currentPath.startsWith(path)) {
+            String freshPath = getNode().getPath();
+            if (!freshPath.equals(currentPath)) {
+                setNodePath(freshPath);
+                currentPath = freshPath;
+            }
+        }
         return currentPath.startsWith(path);
     }
 
@@ -44,9 +63,17 @@ abstract class NodeEvent extends Event {
     Event onNewEvent(Event event, QueueCallback queueCallback) throws RepositoryException {
         // if this event's node or some of it's parent is being removed this
         // event should be removed as well
-        if (event instanceof BeforeRemoveNodeEvent) {
-            BeforeRemoveNodeEvent e = (BeforeRemoveNodeEvent) event;
-            if (getNode().getPath().startsWith(e.getNode().getPath())) {
+        if (event instanceof BeforeRemoveNodeEvent e) {
+            String currentPath = getNodePath();
+            String removedPath = e.getNode().getPath();
+            if (!currentPath.startsWith(removedPath)) {
+                String freshPath = getNode().getPath();
+                if (!freshPath.equals(currentPath)) {
+                    setNodePath(freshPath);
+                    currentPath = freshPath;
+                }
+            }
+            if (currentPath.startsWith(removedPath)) {
                 return null;
             }
         }

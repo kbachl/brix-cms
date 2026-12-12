@@ -15,17 +15,21 @@
 package org.brixcms.web;
 
 import java.io.UnsupportedEncodingException;
-import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
+import java.util.HashMap;
+import java.util.Map;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+import org.apache.jackrabbit.util.XMLChar;
 import org.apache.wicket.Application;
 import org.apache.wicket.Component;
 import org.apache.wicket.DefaultMapperContext;
+import org.apache.wicket.MetaDataKey;
+import org.apache.wicket.WicketRuntimeException;
 import org.apache.wicket.core.request.handler.BookmarkableListenerRequestHandler;
 import org.apache.wicket.core.request.handler.IPageProvider;
 import org.apache.wicket.core.request.handler.IPageRequestHandler;
@@ -36,14 +40,17 @@ import org.apache.wicket.core.request.handler.RenderPageRequestHandler;
 import org.apache.wicket.core.request.mapper.AbstractComponentMapper;
 import org.apache.wicket.core.request.mapper.IPageSource;
 import org.apache.wicket.markup.html.WebPage;
+import org.apache.wicket.protocol.http.PageExpiredException;
 import org.apache.wicket.protocol.https.HttpsConfig;
 import org.apache.wicket.protocol.https.HttpsMapper;
 import org.apache.wicket.protocol.https.Scheme;
 import org.apache.wicket.request.IRequestHandler;
+import org.apache.wicket.request.IRequestParameters;
 import org.apache.wicket.request.Request;
 import org.apache.wicket.request.Url;
 import org.apache.wicket.request.Url.QueryParameter;
 import org.apache.wicket.request.component.IRequestablePage;
+import org.apache.wicket.request.cycle.RequestCycle;
 import org.apache.wicket.request.http.WebRequest;
 import org.apache.wicket.request.http.handler.RedirectRequestHandler;
 import org.apache.wicket.request.mapper.info.ComponentInfo;
@@ -52,6 +59,8 @@ import org.apache.wicket.request.mapper.info.PageInfo;
 import org.apache.wicket.request.mapper.parameter.INamedParameters;
 import org.apache.wicket.request.mapper.parameter.INamedParameters.NamedPair;
 import org.apache.wicket.request.mapper.parameter.PageParameters;
+import org.apache.wicket.util.encoding.UrlDecoder;
+import org.apache.wicket.util.encoding.UrlEncoder;
 import org.apache.wicket.util.lang.Args;
 import org.apache.wicket.util.string.StringValue;
 import org.apache.wicket.util.visit.IVisit;
@@ -73,14 +82,18 @@ import org.brixcms.web.nodepage.BrixNodeRequestHandler;
 import org.brixcms.web.nodepage.BrixNodeWebPage;
 import org.brixcms.web.nodepage.BrixPageParameters;
 import org.brixcms.web.nodepage.PageParametersAware;
+import org.brixcms.web.reference.Reference;
 import org.brixcms.workspace.WorkspaceUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public class BrixRequestMapper extends AbstractComponentMapper {
 
+    private static final int MALFORMED_EXPANDED_NAME = -2;
+    private static final int NOT_EXPANDED_NAME = -1;
     private static final Logger log = LoggerFactory.getLogger(BrixRequestMapper.class);
-
+    private static final MetaDataKey<RequestPathCache> REQUEST_PATH_CACHE_KEY = new MetaDataKey<RequestPathCache>() {
+    };
     private final Brix brix;
     private final HttpsConfig config;
 
@@ -96,6 +109,9 @@ public class BrixRequestMapper extends AbstractComponentMapper {
         if (isInternalWicket(request)) {
             return null;
         }
+
+        final SitePlugin sitePlugin = SitePlugin.get();
+        final IRequestParameters requestParameters = request.getRequestParameters();
 
         // TODO: This is just a quick fix
         if (url.getSegments().size() > 0) {
@@ -113,11 +129,21 @@ public class BrixRequestMapper extends AbstractComponentMapper {
         Path path = new Path("/" + url.getPath());
 
         BrixNode node = null;
+        BrixNode rootRedirectTarget = null;
+        BrixPageParameters rootRedirectParameters = null;
         // root path handling
         if (path.isRoot()) {
             node = getNodeForUriPath(path);
-            if(node instanceof FolderNode) {
-                node = ((FolderNode) node).getRedirectReference().getNodeModel().getObject();
+            if(node instanceof FolderNode folderNode) {
+                Reference redirectReference = folderNode.getRedirectReference();
+                BrixNode redirectTarget = redirectReference != null ? redirectReference.getNodeTarget() : null;
+                if (redirectTarget != null) {
+                    node = redirectTarget;
+                    rootRedirectTarget = redirectTarget;
+                    rootRedirectParameters = redirectReference.getParameters() != null
+                            ? new BrixPageParameters(redirectReference.getParameters())
+                            : new BrixPageParameters();
+                }
             }
         }
 
@@ -128,13 +154,15 @@ public class BrixRequestMapper extends AbstractComponentMapper {
                     node = getNodeForUriPath(path);
                 }
                 if (node != null) {
-                    SiteNodePlugin plugin = SitePlugin.get().getNodePluginForNode(node);
+                    SiteNodePlugin plugin = sitePlugin.getNodePluginForNode(node);
+                    BrixNodeModel nodeModel = new BrixNodeModel(node);
+                    BrixPageParameters pageParameters = node == rootRedirectTarget && rootRedirectParameters != null
+                            ? new BrixPageParameters(rootRedirectParameters)
+                            : createBrixPageParams(url, path);
                     if (plugin instanceof AbstractSitePagePlugin) {
-                        handler = SitePlugin.get().getNodePluginForNode(node).respond(new BrixNodeModel(node),
-                                createBrixPageParams(request.getUrl(), path));
+                        handler = plugin.respond(nodeModel, pageParameters);
                     } else {
-                        handler = SitePlugin.get().getNodePluginForNode(node).respond(new BrixNodeModel(node),
-                                new BrixPageParameters(request.getRequestParameters()));
+                        handler = plugin.respond(nodeModel, pageParameters);
                     }
                 }
                 if (handler != null || path.toString().equals(".")) {
@@ -148,18 +176,17 @@ public class BrixRequestMapper extends AbstractComponentMapper {
         } catch (JcrException e) {
             log.warn("JcrException caught due to incorrect url", e);
             log.warn("Tracing: URL: {}", request.getUrl());
-            log.warn("Tracing: Referer: {}",((WebRequest) request.getContainerRequest()).getHeader("referer"));
+            log.warn("Tracing: Referer: {}", getReferer(request));
         }
 
-        final PageComponentInfo info = getPageComponentInfo(request.getUrl());
+        final PageComponentInfo info = getPageComponentInfo(url);
         if (info != null) {
             Integer renderCount = info.getComponentInfo() != null ? info.getComponentInfo().getRenderCount() : null;
 
             if (info.getComponentInfo() == null) {
                 PageProvider provider;
-                if (handler instanceof BrixNodePageRequestHandler) {
+                if (handler instanceof BrixNodePageRequestHandler brixNodePageRequestHandler) {
                     provider = new PageProvider(info.getPageInfo().getPageId(), BrixNodeWebPage.class, renderCount);
-                    BrixNodePageRequestHandler brixNodePageRequestHandler = (BrixNodePageRequestHandler) handler;
                     final IPageProvider pageProviderAdapter = brixNodePageRequestHandler.getPageProvider();
                     provider.setPageSource(new IPageSource() {
                         @Override
@@ -193,13 +220,14 @@ public class BrixRequestMapper extends AbstractComponentMapper {
                 if (componentInfo != null) {
                     renderCount = componentInfo.getRenderCount();
                 }
+                final BrixNode pageNode = getNodeForUriPath(finalPath);
                 PageAndComponentProvider provider = new PageAndComponentProvider(info.getPageInfo().getPageId(), PageRenderingPage.class,
-                        new BrixPageParameters(request.getRequestParameters()), renderCount, componentInfo.getComponentPath());
+                        new BrixPageParameters(requestParameters), renderCount, componentInfo.getComponentPath());
                 provider.setPageSource(new DefaultMapperContext() {
                     @Override
                     public IRequestablePage newPageInstance(Class<? extends IRequestablePage> pageClass, PageParameters pageParameters) {
-                        return new PageRenderingPage(new BrixNodeModel(getNodeForUriPath(finalPath)),
-                                createBrixPageParams(request.getUrl(), finalPath));
+                        return new PageRenderingPage(new BrixNodeModel(pageNode),
+                                createBrixPageParams(url, finalPath));
                     }
                 });
                 return new ListenerRequestHandler(provider, componentInfo.getBehaviorId());
@@ -221,6 +249,60 @@ public class BrixRequestMapper extends AbstractComponentMapper {
         return handler;
     }
 
+    static String getReferer(Request request) {
+        // The container request is a servlet request, not a Wicket WebRequest.
+        return request instanceof WebRequest webRequest ? webRequest.getHeader(WebRequest.HEADER_REFERER) : null;
+    }
+
+    static boolean hasMalformedJcrName(Path path) {
+        String jcrPath = path.toString();
+        int segmentStart = path.isAbsolute() ? 1 : 0;
+        while (segmentStart < jcrPath.length()) {
+            int expandedNameEnd = getExpandedNameEnd(jcrPath, segmentStart);
+            if (expandedNameEnd == MALFORMED_EXPANDED_NAME) {
+                return true;
+            }
+            int segmentEnd = expandedNameEnd >= 0 ? jcrPath.indexOf('/', expandedNameEnd + 1)
+                    : jcrPath.indexOf('/', segmentStart);
+            if (segmentEnd < 0) {
+                segmentEnd = jcrPath.length();
+            }
+
+            if (expandedNameEnd >= 0) {
+                int localNameSeparator = jcrPath.indexOf(':', expandedNameEnd + 1);
+                if (expandedNameEnd == segmentEnd - 1
+                        || (localNameSeparator >= 0 && localNameSeparator < segmentEnd)) {
+                    return true;
+                }
+            } else {
+                String segment = jcrPath.substring(segmentStart, segmentEnd);
+                int namespaceSeparator = segment.indexOf(':');
+                if (namespaceSeparator >= 0 && (namespaceSeparator != segment.lastIndexOf(':')
+                        || !XMLChar.isValidNCName(segment.substring(0, namespaceSeparator))
+                        || namespaceSeparator == segment.length() - 1)) {
+                    return true;
+                }
+            }
+            segmentStart = segmentEnd + 1;
+        }
+        return false;
+    }
+
+    private static int getExpandedNameEnd(String jcrPath, int segmentStart) {
+        if (jcrPath.charAt(segmentStart) != '{') {
+            return NOT_EXPANDED_NAME;
+        }
+        int closingBrace = jcrPath.indexOf('}', segmentStart + 1);
+        if (closingBrace < 0) {
+            return NOT_EXPANDED_NAME;
+        }
+        String namespaceUri = jcrPath.substring(segmentStart + 1, closingBrace);
+        if (namespaceUri.isEmpty() || namespaceUri.indexOf(':') >= 0) {
+            return closingBrace;
+        }
+        return namespaceUri.indexOf('/') >= 0 ? MALFORMED_EXPANDED_NAME : NOT_EXPANDED_NAME;
+    }
+
     private BrixPageParameters createBrixPageParams(Url url, Path path) {
         BrixPageParameters parameters = new BrixPageParameters();
         Path nodePath = path;
@@ -230,7 +312,7 @@ public class BrixRequestMapper extends AbstractComponentMapper {
             Path remaining = new Path(requestPath.toString(), false).toRelative(nodePath);
             int i = 0;
             for (String s : remaining) {
-                parameters.set(i, urlDecode(s));
+                parameters.set(i, UrlDecoder.PATH_INSTANCE.decode(s, url.getCharset()));
                 ++i;
             }
         }
@@ -263,21 +345,6 @@ public class BrixRequestMapper extends AbstractComponentMapper {
         return false;
     }
 
-    /**
-     * Returns a decoded value of the given value
-     *
-     * @param value
-     * @return Decodes the value
-     */
-    private static String urlDecode(String value) {
-        try {
-            value = URLDecoder.decode(value, Application.get().getRequestCycleSettings().getResponseRequestEncoding());
-        } catch (UnsupportedEncodingException ex) {
-            log.error("error decoding parameter", ex);
-        }
-        return value;
-    }
-
     private static boolean isNumber(String string) {
         if (string == null || string.length() == 0) {
             return false;
@@ -292,12 +359,10 @@ public class BrixRequestMapper extends AbstractComponentMapper {
 
     @Override
     public Url mapHandler(IRequestHandler requestHandler) {
-        if (requestHandler instanceof BrixNodeRequestHandler) {
-            BrixNodeRequestHandler handler = (BrixNodeRequestHandler) requestHandler;
+        if (requestHandler instanceof BrixNodeRequestHandler handler) {
             String nodeURL = handler.getNodeURL();
             return encode(nodeURL, handler.getPageParameters(), null);
-        } else if (requestHandler instanceof ListenerRequestHandler) {
-            ListenerRequestHandler handler = (ListenerRequestHandler) requestHandler;
+        } else if (requestHandler instanceof ListenerRequestHandler handler) {
             if (handler.getPage() instanceof BrixNodeWebPage) {
                 BrixNodeWebPage page = (BrixNodeWebPage) handler.getPage();
                 String componentPath = handler.getComponentPath();
@@ -310,10 +375,18 @@ public class BrixRequestMapper extends AbstractComponentMapper {
             } else {
                 return null;
             }
-        } else if (requestHandler instanceof RenderPageRequestHandler) {
-            RenderPageRequestHandler handler = (RenderPageRequestHandler) requestHandler;
-            if (handler.getPage() instanceof BrixNodeWebPage) {
-                BrixNodeWebPage page = (BrixNodeWebPage) handler.getPage();
+        } else if (requestHandler instanceof RenderPageRequestHandler handler) {
+            IRequestablePage requestablePage;
+            try {
+                requestablePage = handler.getPage();
+            } catch (WicketRuntimeException e) {
+                if (isExpiredPageRenderingPageRecreation(handler, e)) {
+                    throw new PageExpiredException("Brix page with id '" + handler.getPageId()
+                            + "' has expired and cannot be recreated without its node context.", e);
+                }
+                throw e;
+            }
+            if (requestablePage instanceof BrixNodeWebPage page) {
                 PageInfo i = new PageInfo(page.getPageId());
                 PageComponentInfo info = new PageComponentInfo(i, null);
                 Url url = encode(page);
@@ -323,8 +396,7 @@ public class BrixRequestMapper extends AbstractComponentMapper {
             } else {
                 return null;
             }
-        } else if (requestHandler instanceof BookmarkableListenerRequestHandler) {
-            BookmarkableListenerRequestHandler handler = (BookmarkableListenerRequestHandler) requestHandler;
+        } else if (requestHandler instanceof BookmarkableListenerRequestHandler handler) {
             if (handler.getPage() instanceof BrixNodeWebPage) {
                 BrixNodeWebPage page = (BrixNodeWebPage) handler.getPage();
                 Integer renderCount = null;
@@ -343,6 +415,22 @@ public class BrixRequestMapper extends AbstractComponentMapper {
         } else {
             return null;
         }
+    }
+
+    static boolean isExpiredPageRenderingPageRecreation(RenderPageRequestHandler handler,
+            WicketRuntimeException error) {
+        if (handler.getPageId() == null || !handler.getPageProvider().wasExpired()
+                || handler.getPageClass() != PageRenderingPage.class) {
+            return false;
+        }
+
+        String missingConstructor = PageRenderingPage.class.getName() + ".<init>()";
+        for (Throwable current = error; current != null; current = current.getCause()) {
+            if (current instanceof NoSuchMethodException && missingConstructor.equals(current.getMessage())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     protected final PageInfo getPageInfo(IPageRequestHandler handler) {
@@ -407,7 +495,8 @@ public class BrixRequestMapper extends AbstractComponentMapper {
             final String s = value.toString();
 
             if (s != null) {
-                builder.append(urlEncode(s));
+                builder.append(UrlEncoder.PATH_INSTANCE.encode(s,
+                        Application.get().getRequestCycleSettings().getResponseRequestEncoding()));
             }
         }
 
@@ -479,32 +568,51 @@ public class BrixRequestMapper extends AbstractComponentMapper {
      *         if none
      */
     public BrixNode getNodeForUriPath(final Path uriPath) {
+        final String uriPathKey = uriPath.toString();
+        RequestPathCache requestCache = getRequestPathCache();
+        if (requestCache != null && requestCache.contains(uriPathKey)) {
+            return requestCache.get(uriPathKey);
+        }
+
         BrixNode node = null;
-
-        // create desired nodepath
-        final Path nodePath = brix.getConfig().getMapper().getNodePathForUriPath(uriPath.toAbsolute(), brix);
-
-//        if(nodePath.isRoot() && nodePath != null) {
-//            final BrixNode rootNode = getNodeForUriPath(nodePath);
-//
-//        }
-
+        final Path nodePath = getValidNodePathForUriPath(uriPath);
         if (nodePath != null) {
-            // allow site plugin to translate the node path into an actual jcr
-            // path
             final String jcrPath = SitePlugin.get().toRealWebNodePath(nodePath.toString());
-
-            // retrieve jcr session
             final String workspace = WorkspaceUtils.getWorkspace();
             final JcrSession session = brix.getCurrentSession(workspace);
-
             if (session.itemExists(jcrPath)) {
-                // node exists, return it
                 node = (BrixNode) session.getItem(jcrPath);
             }
         }
 
+        if (requestCache != null) {
+            requestCache.put(uriPathKey, node);
+        }
+
         return node;
+    }
+
+    Path getValidNodePathForUriPath(final Path uriPath) {
+        final Path nodePath = brix.getConfig().getMapper().getNodePathForUriPath(uriPath.toAbsolute(), brix);
+        if (nodePath != null && hasMalformedJcrName(nodePath)) {
+            // Invalid namespace syntax must not reach the repository parser, but URI mappers may use it publicly.
+            log.debug("Ignoring URI {} mapped to malformed JCR path: {}", uriPath, nodePath);
+            return null;
+        }
+        return nodePath;
+    }
+
+    private RequestPathCache getRequestPathCache() {
+        RequestCycle requestCycle = RequestCycle.get();
+        if (requestCycle == null) {
+            return null;
+        }
+        RequestPathCache cache = requestCycle.getMetaData(REQUEST_PATH_CACHE_KEY);
+        if (cache == null) {
+            cache = new RequestPathCache();
+            requestCycle.setMetaData(REQUEST_PATH_CACHE_KEY, cache);
+        }
+        return cache;
     }
 
     /**
@@ -571,8 +679,12 @@ public class BrixRequestMapper extends AbstractComponentMapper {
      * @return {@link org.apache.wicket.protocol.https.Scheme}
      */
     protected Scheme getDesiredSchemeFor(IRequestHandler handler) {
-        if (handler instanceof BrixNodePageRequestHandler) {
-            BrixNode.Protocol protocol = ((BrixNodePageRequestHandler) handler).getPage().getPageNode().getRequiredProtocol();
+        if (handler instanceof BrixNodePageRequestHandler requestHandler) {
+            BrixNode node = requestHandler.getNodeModel().getObject();
+            if (node == null) {
+                return Scheme.ANY;
+            }
+            BrixNode.Protocol protocol = node.getRequiredProtocol();
             switch (protocol) {
             case HTTP:
                 return Scheme.HTTP;
@@ -603,4 +715,21 @@ public class BrixRequestMapper extends AbstractComponentMapper {
 
     public static final class HomePage extends WebPage {
     }
+
+    private static final class RequestPathCache {
+        private final Map<String, BrixNode> nodes = new HashMap<String, BrixNode>();
+
+        boolean contains(String uriPath) {
+            return nodes.containsKey(uriPath);
+        }
+
+        BrixNode get(String uriPath) {
+            return nodes.get(uriPath);
+        }
+
+        void put(String uriPath, BrixNode node) {
+            nodes.put(uriPath, node);
+        }
+    }
+
 }

@@ -15,6 +15,7 @@
 package org.brixcms.markup;
 
 import org.brixcms.markup.tag.Comment;
+import org.brixcms.markup.tag.ComponentTag;
 import org.brixcms.markup.tag.Item;
 import org.brixcms.markup.tag.Tag;
 import org.brixcms.markup.tag.Text;
@@ -58,12 +59,12 @@ public abstract class MarkupRenderer {
     }
 
     private void render(Item item, StringBuilder builder) {
-        if (item instanceof Tag) {
-            render((Tag) item, builder);
-        } else if (item instanceof Text) {
-            render((Text) item, builder);
-        } else if (item instanceof Comment) {
-            render((Comment) item, builder);
+        if (item instanceof Tag tag) {
+            render(tag, builder);
+        } else if (item instanceof Text text) {
+            render(text, builder);
+        } else if (item instanceof Comment comment) {
+            render(comment, builder);
         } else {
             throw new IllegalStateException("Unknown item type '" + item.getClass().getName() + "'");
         }
@@ -78,8 +79,11 @@ public abstract class MarkupRenderer {
         builder.append(tag.getName());
 
         if (tag.getType() == Tag.Type.OPEN || tag.getType() == Tag.Type.OPEN_CLOSE) {
-            Map<String, String> attributeMap = new HashMap<String, String>(tag.getAttributeMap());
-            postprocessTagAttributes(tag, attributeMap);
+            Map<String, String> attributeMap = tag.getAttributeMap();
+            if (tag instanceof ComponentTag) {
+                attributeMap = new HashMap<>(attributeMap);
+                postprocessTagAttributes(tag, attributeMap);
+            }
             for (Entry<String, String> e : attributeMap.entrySet()) {
                 builder.append(" ");
                 builder.append(e.getKey());
@@ -96,6 +100,7 @@ public abstract class MarkupRenderer {
         builder.append(">");
     }
 
+    /** Receives a mutable attribute copy only for opening component tags. */
     abstract void postprocessTagAttributes(Tag tag, Map<String, String> attributes);
 
     private void render(Text text, StringBuilder builder) {

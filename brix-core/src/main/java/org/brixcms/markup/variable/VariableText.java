@@ -22,23 +22,28 @@ import java.util.Arrays;
 import java.util.Collection;
 
 public class VariableText implements Text, VariableKeyProvider {
-    private final BrixNodeModel pageNodeModel;
+    private final BrixNodeModel<BrixNode> pageNodeModel;
     private final String key;
 
     public VariableText(BrixNode pageNode, String key) {
-        this.pageNodeModel = new BrixNodeModel(pageNode);
+        this.pageNodeModel = new BrixNodeModel<>(pageNode);
         this.key = key;
         this.pageNodeModel.detach();
     }
 
 
     public String getText() {
-        BrixNode node = new BrixNodeModel(pageNodeModel).getObject();
-        if (node instanceof VariableValueProvider) {
-            String value = ((VariableValueProvider) node).getVariableValue(key);
-            return value != null ? value : "[" + key + "]";
-        } else {
-            return "Couldn't resolve variable '" + key + "'";
+        BrixNodeModel<BrixNode> requestModel = new BrixNodeModel<>(pageNodeModel);
+        try {
+            BrixNode node = requestModel.getObject();
+            if (node instanceof VariableValueProvider provider) {
+                String value = provider.getVariableValue(key);
+                return value != null ? value : "[" + key + "]";
+            } else {
+                return "Couldn't resolve variable '" + key + "'";
+            }
+        } finally {
+            requestModel.detach();
         }
     }
 

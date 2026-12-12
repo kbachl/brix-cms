@@ -15,6 +15,7 @@
 package org.brixcms.util;
 
 import java.util.Iterator;
+import java.util.NoSuchElementException;
 
 public class ArrayIterator<T> implements Iterator<T> {
     private int index = 0;
@@ -31,6 +32,9 @@ public class ArrayIterator<T> implements Iterator<T> {
     }
 
     public T next() {
+        if (!hasNext()) {
+            throw new NoSuchElementException();
+        }
         return array[index++];
     }
 

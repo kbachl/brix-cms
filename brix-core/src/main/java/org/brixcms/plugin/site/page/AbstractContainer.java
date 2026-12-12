@@ -16,6 +16,7 @@ package org.brixcms.plugin.site.page;
 
 import org.brixcms.Brix;
 import org.brixcms.exception.NodeNotFoundException;
+import org.brixcms.jcr.JcrUtil;
 import org.brixcms.jcr.api.JcrNode;
 import org.brixcms.jcr.api.JcrPropertyIterator;
 import org.brixcms.jcr.api.JcrSession;
@@ -66,8 +67,8 @@ public abstract class AbstractContainer extends BrixFileNode
         VariableTransformer transfomer = new VariableTransformer(source, this);
         Item i = transfomer.nextMarkupItem();
         while (i != null) {
-            if (i instanceof VariableKeyProvider) {
-                Collection<String> k = ((VariableKeyProvider) i).getVariableKeys();
+            if (i instanceof VariableKeyProvider provider) {
+                Collection<String> k = provider.getVariableKeys();
                 if (k != null) {
                     keys.addAll(k);
                 }
@@ -102,7 +103,14 @@ public abstract class AbstractContainer extends BrixFileNode
 
     public boolean requiresSSL() {
         Boolean requiresSSL = isRequiresSSL();
-        return (requiresSSL != null && requiresSSL.booleanValue()) || tileManager.anyTileRequiresSSL() || (getTemplate() != null && getTemplate().requiresSSL());
+        if (requiresSSL != null && requiresSSL.booleanValue()) {
+            return true;
+        }
+        if (tileManager.anyTileRequiresSSL()) {
+            return true;
+        }
+        TemplateNode template = getTemplate();
+        return template != null && template.requiresSSL();
     }
 
     public Boolean isRequiresSSL() {
@@ -117,7 +125,11 @@ public abstract class AbstractContainer extends BrixFileNode
         // ignore tiles assuming that tiles which don't require SSL are equivalent to Protocol.PRESERVE_CURRENT
         // in future could add method: Protocol getRequiredProtocol() to Tile
         Boolean requiresSSL = isRequiresSSL();
-        return (requiresSSL != null && !requiresSSL.booleanValue()) || (getTemplate() != null && getTemplate().requiresNonSSL());
+        if (requiresSSL != null && !requiresSSL.booleanValue()) {
+            return true;
+        }
+        TemplateNode template = getTemplate();
+        return template != null && template.requiresNonSSL();
     }
 
     public List<String> getSavedVariableKeys() {
@@ -145,7 +157,8 @@ public abstract class AbstractContainer extends BrixFileNode
 
     public TemplateNode getTemplate() {
         if (hasProperty(Properties.TEMPLATE)) {
-            return (TemplateNode) getProperty(Properties.TEMPLATE).getNode();
+            String identifier = getProperty(Properties.TEMPLATE).getString();
+            return (TemplateNode) JcrUtil.getNodeByUUID(getSession(), identifier);
         } else {
             return null;
         }
@@ -156,8 +169,8 @@ public abstract class AbstractContainer extends BrixFileNode
         PageMarkupSource source = new PageMarkupSource(this);
         Item i = source.nextMarkupItem();
         while (i != null) {
-            if (i instanceof TileTag) {
-                keys.add(((TileTag) i).getTileName());
+            if (i instanceof TileTag tag) {
+                keys.add(tag.getTileName());
             }
             i = source.nextMarkupItem();
         }

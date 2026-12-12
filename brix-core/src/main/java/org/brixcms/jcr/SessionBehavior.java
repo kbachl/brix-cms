@@ -27,26 +27,26 @@ import org.brixcms.jcr.wrapper.ResourceNode;
 
 import javax.jcr.Node;
 import javax.jcr.RepositoryException;
-import java.util.Collection;
+import java.util.List;
 
 public class SessionBehavior implements Behavior {
     private final Brix brix;
+    private final List<JcrNodeWrapperFactory> factories;
 
     public SessionBehavior(Brix brix) {
         this.brix = brix;
+        this.factories = List.copyOf(
+                brix.getConfig().getRegistry().lookupCollection(JcrNodeWrapperFactory.POINT));
     }
 
 
 
     public JcrNode wrap(Node node, JcrSession session) {
-        if (node instanceof JcrNode) {
-            return (JcrNode) node;
+        if (node instanceof JcrNode jcrNode) {
+            return jcrNode;
         }
 
         JcrNode n = new NodeWrapper(node, session);
-
-        Collection<JcrNodeWrapperFactory> factories = brix.getConfig().getRegistry().lookupCollection(
-                JcrNodeWrapperFactory.POINT);
 
         for (JcrNodeWrapperFactory factory : factories) {
             if (factory.canWrap(brix, n)) {
@@ -66,8 +66,8 @@ public class SessionBehavior implements Behavior {
     }
 
     public void handleException(Exception e) {
-        if (e instanceof RepositoryException) {
-            throw new JcrException((RepositoryException) e);
+        if (e instanceof RepositoryException exception) {
+            throw new JcrException(exception);
         } else {
             throw new BrixException(e);
         }

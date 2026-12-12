@@ -50,8 +50,12 @@ import org.brixcms.web.BrixFeedbackPanel;
 import org.brixcms.web.generic.BrixGenericPanel;
 import org.brixcms.workspace.Workspace;
 import org.brixcms.workspace.WorkspaceModel;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class ManageSnapshotsPanel extends BrixGenericPanel<Workspace> {
+    private static final Logger log = LoggerFactory.getLogger(ManageSnapshotsPanel.class);
+
     public ManageSnapshotsPanel(String id, final IModel<Workspace> model) {
         super(id, model);
 
@@ -221,32 +225,30 @@ public class ManageSnapshotsPanel extends BrixGenericPanel<Workspace> {
                 List<FileUpload> uploadList = upload.getModelObject();
                 if (uploadList != null) {
                     for (FileUpload u : uploadList) {
-                        try {
-                            InputStream s = u.getInputStream();
+                        Brix brix = getBrix();
+                        JcrSession workspaceSession = null;
+                        try (InputStream s = u.getInputStream()) {
                             String id = ManageSnapshotsPanel.this.getModelObject().getId();
-                            Brix brix = getBrix();
-                            JcrSession session = brix.getCurrentSession(id);
+                            workspaceSession = brix.getCurrentSession(id);
 
-                            if (session.itemExists(brix.getRootPath())) {
-                                session.getItem(brix.getRootPath()).remove();
-                                session.save();
+                            if (workspaceSession.itemExists(brix.getRootPath())) {
+                                workspaceSession.getItem(brix.getRootPath()).remove();
+                                workspaceSession.save();
                             }
 
-                            session.getWorkspace().importXML("/", s,
+                            workspaceSession.getWorkspace().importXML("/", s,
                                     ImportUUIDBehavior.IMPORT_UUID_COLLISION_REMOVE_EXISTING);
 
+                            workspaceSession.save();
 
-//                            session.importXML("/", s,
-//                                    ImportUUIDBehavior.IMPORT_UUID_COLLISION_REMOVE_EXISTING);
-//                            session.save();
-                           // session.getWorkspace().getSession().save();
-
-
-                            brix.initWorkspace(ManageSnapshotsPanel.this.getModelObject(), session);
+                            brix.initWorkspace(ManageSnapshotsPanel.this.getModelObject(), workspaceSession);
 
                             getSession().info(ManageSnapshotsPanel.this.getString("restoreSuccessful"));
-                        } catch (IOException e) {
+                        } catch (Exception e) {
+                            log.error("Failed to restore workspace from uploaded snapshot", e);
                             throw new BrixException(e);
+                        } finally {
+                            brix.invalidateMarkupCache(workspaceSession);
                         }
                     }
                 }

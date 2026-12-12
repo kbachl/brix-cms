@@ -90,8 +90,11 @@ import org.brixcms.web.tab.AbstractWorkspaceTab;
 import org.brixcms.web.tab.IBrixTab;
 import org.brixcms.workspace.JcrException;
 import org.brixcms.workspace.Workspace;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class SitePlugin implements SessionAwarePlugin {
+    private static final Logger log = LoggerFactory.getLogger(SitePlugin.class);
     public static final String PREFIX = "site";
 
     public static final String WORKSPACE_ATTRIBUTE_STATE = "brix:site-state";
@@ -120,6 +123,7 @@ public class SitePlugin implements SessionAwarePlugin {
     private MarkupCache markupCache = new MarkupCache();
 
     private WebDavEventListener webDavEventListener = new WebDavEventListener();
+    private volatile NodePluginCache nodePluginCache;
 
     public static SitePlugin get() {
         return get(Brix.get());
@@ -139,6 +143,21 @@ public class SitePlugin implements SessionAwarePlugin {
 
         // register default editor
         ExtensionPointRegistry registry = brix.getConfig().getRegistry();
+        registry.register(new ExtensionPointRegistry.Listener() {
+            @Override
+            public void registered(org.brixcms.registry.ExtensionPoint<?> point, Object extension) {
+                if (SiteNodePlugin.POINT == point) {
+                    invalidateNodePluginCache();
+                }
+            }
+
+            @Override
+            public void unregistered(org.brixcms.registry.ExtensionPoint<?> point, Object extension) {
+                if (SiteNodePlugin.POINT == point) {
+                    invalidateNodePluginCache();
+                }
+            }
+        }, false);
         registry.register(MarkupEditorFactory.POINT, new SimpleMarkupEditorFactory());
 
         // register node types for tree renderer
@@ -226,30 +245,34 @@ public class SitePlugin implements SessionAwarePlugin {
         List<Workspace> workspaces = new ArrayList<Workspace>(brix.getWorkspaceManager()
                 .getWorkspacesFiltered(attributes));
 
-        Collections.sort(workspaces, new Comparator<Workspace>() {
-            public int compare(Workspace o1, Workspace o2) {
-                String n1 = getWorkspaceName(o1);
-                String n2 = getWorkspaceName(o2);
+        List<WorkspaceSortEntry> sortable = new ArrayList<WorkspaceSortEntry>(workspaces.size());
+        for (Workspace workspace : workspaces) {
+            sortable.add(new WorkspaceSortEntry(workspace, getWorkspaceName(workspace),
+                    getWorkspaceState(workspace)));
+        }
 
-                int r = n1.compareTo(n2);
-                if (r == 0) {
-                    String s1 = getWorkspaceState(o1);
-                    String s2 = getWorkspaceState(o2);
-
-                    if (s1 != null && s2 != null) {
-                        if (stateComparator != null) {
-                            return stateComparator.compare(s1, s2);
-                        } else {
-                            return s1.compareTo(s2);
-                        }
-                    } else {
-                        return 0;
-                    }
-                } else {
+        Collections.sort(sortable, new Comparator<WorkspaceSortEntry>() {
+            @Override
+            public int compare(WorkspaceSortEntry o1, WorkspaceSortEntry o2) {
+                int r = o1.name.compareTo(o2.name);
+                if (r != 0) {
                     return r;
                 }
+
+                if (o1.state != null && o2.state != null) {
+                    if (stateComparator != null) {
+                        return stateComparator.compare(o1.state, o2.state);
+                    }
+                    return o1.state.compareTo(o2.state);
+                }
+                return 0;
             }
         });
+
+        workspaces.clear();
+        for (WorkspaceSortEntry entry : sortable) {
+            workspaces.add(entry.workspace);
+        }
 
         return workspaces;
     }
@@ -422,16 +445,56 @@ public class SitePlugin implements SessionAwarePlugin {
     }
 
     public SiteNodePlugin getNodePluginForType(String type) {
-        for (SiteNodePlugin plugin : getNodePlugins()) {
-            if (plugin.getNodeType().equals(type)) {
-                return plugin;
-            }
+        SiteNodePlugin plugin = getNodePluginsByType().get(type);
+        if (plugin != null) {
+            return plugin;
         }
         return fallbackNodePlugin;
     }
 
     public Collection<SiteNodePlugin> getNodePlugins() {
-        return brix.getConfig().getRegistry().lookupCollection(SiteNodePlugin.POINT);
+        return getNodePluginCache().plugins;
+    }
+
+    private Map<String, SiteNodePlugin> getNodePluginsByType() {
+        return getNodePluginCache().byType;
+    }
+
+    private NodePluginCache getNodePluginCache() {
+        NodePluginCache cache = nodePluginCache;
+        if (cache == null) {
+            synchronized (this) {
+                cache = nodePluginCache;
+                if (cache == null) {
+                    cache = new NodePluginCache(brix.getConfig().getRegistry().lookupCollection(
+                            SiteNodePlugin.POINT));
+                    // Publish the list and type map together, only after both are complete.
+                    nodePluginCache = cache;
+                }
+            }
+        }
+        // Keep this snapshot even if a registry event invalidates the shared reference.
+        return cache;
+    }
+
+    private void invalidateNodePluginCache() {
+        synchronized (this) {
+            nodePluginCache = null;
+        }
+    }
+
+    private static final class NodePluginCache {
+        private final List<SiteNodePlugin> plugins;
+        private final Map<String, SiteNodePlugin> byType;
+
+        private NodePluginCache(Collection<SiteNodePlugin> plugins) {
+            this.plugins = List.copyOf(plugins);
+            Map<String, SiteNodePlugin> byType = new HashMap<String, SiteNodePlugin>(this.plugins.size());
+            for (SiteNodePlugin plugin : this.plugins) {
+                byType.putIfAbsent(plugin.getNodeType(), plugin);
+            }
+            this.byType = Collections.unmodifiableMap(byType);
+        }
     }
 
     public BrixNode getSiteRootNode(String workspaceId) {
@@ -544,7 +607,7 @@ public class SitePlugin implements SessionAwarePlugin {
         if(node != null) {
             jcrPath = SitePlugin.get().fromRealWebNodePath(node.getPath());
         } else {
-            System.out.println("jcrPath is empty due to node null!");
+            log.debug("jcrPath is empty due to node null");
             jcrPath = "";
         }
 
@@ -615,8 +678,8 @@ public class SitePlugin implements SessionAwarePlugin {
     }
 
     private NodeTreeContainer findContainer(Component component) {
-        if (component instanceof NodeTreeContainer) {
-            return (NodeTreeContainer) component;
+        if (component instanceof NodeTreeContainer container) {
+            return container;
         } else {
             return component.findParent(NodeTreeContainer.class);
         }
@@ -738,8 +801,7 @@ public class SitePlugin implements SessionAwarePlugin {
         public void handleEventsBeforeSave(Session session, Item item, List<Event> events)
                 throws RepositoryException {
             for (Event e : events) {
-                if (e instanceof AddNodeEvent) {
-                    AddNodeEvent event = (AddNodeEvent) e;
+                if (e instanceof AddNodeEvent event) {
 
                     BrixNode node = wrapNode(event.getNewNode());
                     if (node instanceof ResourceNode) {
@@ -775,6 +837,18 @@ public class SitePlugin implements SessionAwarePlugin {
             }
 
             handleNewNode(destAbsPath, null, brix.wrapSession(session), true);
+        }
+    }
+
+    private static final class WorkspaceSortEntry {
+        private final Workspace workspace;
+        private final String name;
+        private final String state;
+
+        private WorkspaceSortEntry(Workspace workspace, String name, String state) {
+            this.workspace = workspace;
+            this.name = name;
+            this.state = state;
         }
     }
 }

@@ -25,6 +25,7 @@ import javax.jcr.RepositoryException;
  */
 abstract class PropertyEvent extends NodeEvent {
     private final String propertyName;
+    private String propertyPath;
 
     PropertyEvent(Property property) throws RepositoryException {
         super(property.getParent());
@@ -47,14 +48,22 @@ abstract class PropertyEvent extends NodeEvent {
 
     @Override
     boolean isAffected(String path) throws RepositoryException {
-        String currentPath = getNode().getPath() + "/" + getPropertyName();
-        return currentPath.startsWith(path);
+        if (propertyPath == null) {
+            propertyPath = getNodePath() + "/" + getPropertyName();
+        } else if (!propertyPath.startsWith(path)) {
+            String currentNodePath = getNodePath();
+            String freshNodePath = getNode().getPath();
+            if (!freshNodePath.equals(currentNodePath)) {
+                setNodePath(freshNodePath);
+                propertyPath = freshNodePath + "/" + getPropertyName();
+            }
+        }
+        return propertyPath.startsWith(path);
     }
 
     @Override
     Event onNewEvent(Event event, QueueCallback callback) throws RepositoryException {
-        if (event instanceof PropertyEvent) {
-            PropertyEvent e = (PropertyEvent) event;
+        if (event instanceof PropertyEvent e) {
             if (e.getNode().getPath().equals(getNode().getPath()) && e.getPropertyName().equals(getPropertyName())) {
                 return null;
             }

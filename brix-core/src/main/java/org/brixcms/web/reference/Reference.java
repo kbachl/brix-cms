@@ -14,6 +14,7 @@
 
 package org.brixcms.web.reference;
 
+import java.io.Serial;
 import java.io.Serializable;
 import java.util.List;
 
@@ -31,6 +32,7 @@ import org.brixcms.web.nodepage.BrixNodeRequestHandler;
 import org.brixcms.web.nodepage.BrixPageParameters;
 
 public class Reference implements Serializable, IDetachable {
+    @Serial
     private static final long serialVersionUID = 1L;
 
     private IModel<BrixNode> nodeModel;
@@ -70,7 +72,9 @@ public class Reference implements Serializable, IDetachable {
     public void load(BrixNode node) {
         setType(Type.valueOf(node.getProperty("type").getString()));
         if (node.hasProperty("node")) {
-            setNodeModel(new BrixNodeModel((BrixNode) node.getProperty("node").getNode()));
+            String identifier = node.getProperty("node").getString();
+            String workspaceName = node.getSession().getWorkspace().getName();
+            setNodeModel(new BrixNodeModel(identifier, workspaceName));
         }
         if (node.hasProperty("url")) {
             setUrl(node.getProperty("url").getString());
@@ -91,7 +95,7 @@ public class Reference implements Serializable, IDetachable {
                     String key = n.getProperty("key").getString();
                     JcrValue values[] = n.getProperty("values").getValues();
                     for (JcrValue v : values) {
-                        getParameters().set(key, v.getString());
+                        getParameters().add(key, v.getString());
                     }
                 }
             }
@@ -217,6 +221,10 @@ public class Reference implements Serializable, IDetachable {
         };
     }
 
+    public BrixNode getNodeTarget() {
+        return getType() == Type.NODE ? getNodeModel().getObject() : null;
+    }
+
     public void makeEmpty() {
         if (type == Type.URL) {
             setUrl(null);
@@ -272,7 +280,7 @@ public class Reference implements Serializable, IDetachable {
             return false;
         } else {
             return parameters.getIndexedCount() > 0
-                    && parameters.getNamedKeys().size() > 0;
+                    || parameters.getNamedKeys().size() > 0;
         }
     }
 
@@ -280,7 +288,7 @@ public class Reference implements Serializable, IDetachable {
         if (type == Type.URL) {
             return Strings.isEmpty(getUrl());
         } else if (type == Type.NODE) {
-            return getNodeModel().getObject() == null;
+            return getNodeTarget() == null;
         } else {
             return false;
         }

@@ -15,15 +15,20 @@
 package org.brixcms.plugin.site.page.tile;
 
 import org.apache.wicket.Component;
+import org.apache.wicket.MetaDataKey;
 import org.apache.wicket.model.IModel;
+import org.apache.wicket.request.cycle.RequestCycle;
 import org.brixcms.BrixNodeModel;
 import org.brixcms.jcr.wrapper.BrixNode;
 import org.brixcms.markup.tag.ComponentTag;
 import org.brixcms.markup.tag.simple.SimpleTag;
 import org.brixcms.markup.variable.VariableKeyProvider;
 import org.brixcms.plugin.site.page.AbstractContainer;
+import org.brixcms.plugin.site.SitePlugin;
 
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -45,8 +50,9 @@ public class TileTag extends SimpleTag
     private final String tileName;
 
     private final BrixNodeModel tileContainerNodeModel;
+    private final String tileContainerKey;
 
-    private String id;
+    private final String id;
 
     /**
      * Constructor
@@ -61,6 +67,8 @@ public class TileTag extends SimpleTag
         this.tileName = tileName;
         tileContainerNodeModel = new BrixNodeModel(tileContainerNode);
         tileContainerNodeModel.detach();
+        tileContainerKey = tileContainerNodeModel.getCacheKey();
+        id = PREFIX + atomicLong.incrementAndGet();
     }
 
     /**
@@ -79,7 +87,7 @@ public class TileTag extends SimpleTag
         if(container == null) {
             return null;
         }
-        BrixNode tileNode = container.getTileNode(tileName);
+        BrixNode tileNode = getTileNode(container, tileName);
 
         if (tileNode != null) {
             Tile tile = Tile.Helper.getTileOfType(TileContainerFacet.getTileClassName(tileNode),
@@ -94,9 +102,6 @@ public class TileTag extends SimpleTag
      * return unique id of this tag
      */
     public String getUniqueTagId() {
-        if (id == null) {
-            id = PREFIX + atomicLong.incrementAndGet();
-        }
         return id;
     }
 
@@ -105,12 +110,16 @@ public class TileTag extends SimpleTag
      * {@inheritDoc}
      */
     public Collection<String> getVariableKeys() {
-        BrixNode tileNode = getTileContainer().tiles().getTile(tileName);
+        AbstractContainer container = getTileContainer();
+        if (container == null) {
+            return null;
+        }
+        BrixNode tileNode = getTileNode(container, tileName);
         if (tileNode != null) {
             Tile tile = Tile.Helper.getTileOfType(TileContainerFacet.getTileClassName(tileNode),
                     tileNode.getBrix());
-            if (tile instanceof VariableKeyProvider) {
-                return ((VariableKeyProvider) tile).getVariableKeys();
+            if (tile instanceof VariableKeyProvider provider) {
+                return provider.getVariableKeys();
             }
         }
         return null;
@@ -120,8 +129,94 @@ public class TileTag extends SimpleTag
      * @return tile container that contains the tile
      */
     protected AbstractContainer getTileContainer() {
-        AbstractContainer container = (AbstractContainer) tileContainerNodeModel.getObject();
-        tileContainerNodeModel.detach();
+        RequestCycle cycle = RequestCycle.get();
+        String containerKey = getTileContainerKey();
+        if (cycle != null && containerKey != null) {
+            Map<String, AbstractContainer> cache = cycle.getMetaData(CONTAINER_CACHE_KEY);
+            if (cache == null) {
+                cache = new HashMap<String, AbstractContainer>();
+                cycle.setMetaData(CONTAINER_CACHE_KEY, cache);
+            }
+            AbstractContainer cached = cache.get(containerKey);
+            if (cached != null) {
+                return cached;
+            }
+        }
+        BrixNodeModel requestModel = new BrixNodeModel(tileContainerNodeModel);
+        AbstractContainer container;
+        try {
+            container = (AbstractContainer) requestModel.getObject();
+        } finally {
+            requestModel.detach();
+        }
+        if (cycle != null && containerKey != null) {
+            Map<String, AbstractContainer> cache = cycle.getMetaData(CONTAINER_CACHE_KEY);
+            if (cache != null) {
+                cache.put(containerKey, container);
+            }
+        }
         return container;
     }
+
+    private BrixNode getTileNode(AbstractContainer container, String id) {
+        Map<String, BrixNode> tileMap = getTileMap(container);
+        if (tileMap != null) {
+            return tileMap.get(id);
+        }
+        return container.getTileNode(id);
+    }
+
+    private Map<String, BrixNode> getTileMap(AbstractContainer container) {
+        RequestCycle cycle = RequestCycle.get();
+        String containerKey = getTileContainerKey();
+        if (cycle == null || containerKey == null) {
+            return null;
+        }
+        Map<String, Map<String, BrixNode>> cache = cycle.getMetaData(TILE_CACHE_KEY);
+        if (cache == null) {
+            cache = new HashMap<String, Map<String, BrixNode>>();
+            cycle.setMetaData(TILE_CACHE_KEY, cache);
+        }
+        Map<String, BrixNode> tileMap = cache.get(containerKey);
+        if (tileMap == null) {
+            tileMap = buildTileMap(container);
+            cache.put(containerKey, tileMap);
+        }
+        return tileMap;
+    }
+
+    private Map<String, BrixNode> buildTileMap(AbstractContainer container) {
+        Map<String, BrixNode> result = new HashMap<String, BrixNode>();
+        AbstractContainer current = container;
+        while (current != null) {
+            addTiles(current, result);
+            current = current.getTemplate();
+        }
+        AbstractContainer global = SitePlugin.get().getGlobalContainer(container.getSession());
+        if (global != null) {
+            addTiles(global, result);
+        }
+        return result;
+    }
+
+    private void addTiles(AbstractContainer container, Map<String, BrixNode> result) {
+        List<BrixNode> tiles = container.tiles().getTileNodes();
+        for (BrixNode node : tiles) {
+            String id = TileContainerFacet.getTileId(node);
+            if (id != null && !result.containsKey(id)) {
+                result.put(id, node);
+            }
+        }
+    }
+
+    private String getTileContainerKey() {
+        return tileContainerKey;
+    }
+
+    private static final MetaDataKey<Map<String, AbstractContainer>> CONTAINER_CACHE_KEY =
+            new MetaDataKey<Map<String, AbstractContainer>>() {
+            };
+    private static final MetaDataKey<Map<String, Map<String, BrixNode>>> TILE_CACHE_KEY =
+            new MetaDataKey<Map<String, Map<String, BrixNode>>>() {
+            };
 }

@@ -14,13 +14,16 @@
 
 package org.brixcms.demo.web.tile.time;
 
+import org.apache.wicket.ajax.AjaxSelfUpdatingTimerBehavior;
 import org.apache.wicket.markup.html.basic.Label;
 import org.apache.wicket.model.IModel;
 import org.brixcms.jcr.api.JcrNode;
 import org.brixcms.jcr.wrapper.BrixNode;
 
+import java.io.Serial;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
+import java.time.Duration;
 import java.util.Date;
 
 /**
@@ -29,6 +32,7 @@ import java.util.Date;
  * @author igor.vaynberg
  */
 public class TimeLabel extends Label {
+    @Serial
     private static final long serialVersionUID = 1L;
 
     /**
@@ -39,6 +43,9 @@ public class TimeLabel extends Label {
      */
     public TimeLabel(String id, IModel<BrixNode> nodeModel) {
         super(id, new TimeStringModel(nodeModel));
+        setOutputMarkupId(true);
+        setRenderBodyOnly(false);
+        add(new AjaxSelfUpdatingTimerBehavior(Duration.ofSeconds(1)));
     }
 
     /**
@@ -47,6 +54,7 @@ public class TimeLabel extends Label {
      * @author igor.vaynberg
      */
     private static class TimeStringModel implements IModel<String> {
+        @Serial
         private static final long serialVersionUID = 1L;
 
         /**

@@ -17,7 +17,10 @@ package org.brixcms;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 
 import javax.jcr.RepositoryException;
 import javax.jcr.Session;
@@ -83,6 +86,10 @@ public abstract class Brix {
     private static MetaDataKey<Brix> APP_KEY = new MetaDataKey<Brix>() {
     };
 
+    private static final MetaDataKey<Map<Brix, Map<Session, JcrSession>>> CURRENT_SESSION_CACHE_KEY =
+            new MetaDataKey<Map<Brix, Map<Session, JcrSession>>>() {
+            };
+
     private final BrixConfig config;
 
     /*
@@ -101,6 +108,7 @@ public abstract class Brix {
       */
 
     private AuthorizationStrategy authorizationStrategy = null;
+    private volatile PluginCache pluginCache;
 
     public static Brix get() {
         Application application = Application.get();
@@ -180,10 +188,10 @@ public abstract class Brix {
     public static BrixNodeWebPage getCurrentPage() {
         IRequestHandler target = RequestCycle.get().getActiveRequestHandler();
         BrixNodeWebPage page = null;
-        if (target != null && target instanceof IPageRequestHandler) {
-            IRequestablePage p = ((IPageRequestHandler) target).getPage();
-            if (p instanceof BrixNodeWebPage) {
-                page = (BrixNodeWebPage) p;
+        if (target != null && target instanceof IPageRequestHandler handler) {
+            IRequestablePage p = handler.getPage();
+            if (p instanceof BrixNodeWebPage webPage) {
+                page = webPage;
             }
         }
         if (page == null) {
@@ -197,6 +205,21 @@ public abstract class Brix {
         this.config = config;
 
         final ExtensionPointRegistry registry = config.getRegistry();
+        registry.register(new ExtensionPointRegistry.Listener() {
+            @Override
+            public void registered(org.brixcms.registry.ExtensionPoint<?> point, Object extension) {
+                if (Plugin.POINT == point) {
+                    invalidatePluginCache();
+                }
+            }
+
+            @Override
+            public void unregistered(org.brixcms.registry.ExtensionPoint<?> point, Object extension) {
+                if (Plugin.POINT == point) {
+                    invalidatePluginCache();
+                }
+            }
+        }, false);
 
         registry.register(RepositoryInitializer.POINT, new BrixRepositoryInitializer());
 
@@ -213,6 +236,15 @@ public abstract class Brix {
         registry.register(Tile.POINT, new PageTile());
 
         registry.register(Plugin.POINT, new SitePlugin(this));
+        WorkspaceManager workspaceManager = config.getWorkspaceManager();
+        if (workspaceManager != null) {
+            workspaceManager.addListener(new WorkspaceManager.Listener() {
+                @Override
+                public void workspaceDeleted(String workspaceId) {
+                    invalidateMarkupCache(workspaceId);
+                }
+            });
+        }
         // registry.register(Plugin.POINT, new MenuPlugin(this));
         // registry.register(Plugin.POINT, new SnapshotPlugin(this));
         // registry.register(Plugin.POINT, new PrototypePlugin(this));
@@ -277,7 +309,38 @@ public abstract class Brix {
 
     public void clone(JcrSession src, JcrSession dest) {
         cleanWorkspace(dest);
-        cloneWorkspace(src, dest);
+        try {
+            cloneWorkspace(src, dest);
+        } finally {
+            invalidateMarkupCache(dest);
+        }
+    }
+
+    /**
+     * Discards rendered markup after workspace content has been replaced outside the normal node save path.
+     *
+     * @param session session for the replaced workspace
+     */
+    public void invalidateMarkupCache(JcrSession session) {
+        if (session == null) {
+            return;
+        }
+        invalidateMarkupCache(session.getWorkspace().getName());
+    }
+
+    /**
+     * Discards rendered markup for the specified workspace.
+     *
+     * @param workspace workspace whose markup should be discarded
+     */
+    public void invalidateMarkupCache(String workspace) {
+        if (workspace == null) {
+            return;
+        }
+        SitePlugin sitePlugin = SitePlugin.get(this);
+        if (sitePlugin != null) {
+            sitePlugin.getMarkupCache().invalidateWorkspace(workspace);
+        }
     }
 
     public void cleanWorkspace(JcrSession session) {
@@ -334,14 +397,7 @@ public abstract class Brix {
         if (id == null) {
             throw new IllegalArgumentException("Argument 'id' may not be null.");
         }
-
-
-        for (Plugin p : getPlugins()) {
-            if (id.equals(p.getId())) {
-                return p;
-            }
-        }
-        return null;
+        return getPluginCache().byId.get(id);
     }
 
     public final WorkspaceManager getWorkspaceManager() {
@@ -373,7 +429,29 @@ public abstract class Brix {
 
     public JcrSession getCurrentSession(String workspace) {
         Session session = config.getSessionFactory().getCurrentSession(workspace);
-        return wrapSession(session);
+        RequestCycle requestCycle = RequestCycle.get();
+        if (requestCycle == null || session == null) {
+            return wrapSession(session);
+        }
+
+        Map<Brix, Map<Session, JcrSession>> caches = requestCycle.getMetaData(CURRENT_SESSION_CACHE_KEY);
+        if (caches == null) {
+            caches = new IdentityHashMap<Brix, Map<Session, JcrSession>>();
+            requestCycle.setMetaData(CURRENT_SESSION_CACHE_KEY, caches);
+        }
+
+        Map<Session, JcrSession> cache = caches.get(this);
+        if (cache == null) {
+            cache = new IdentityHashMap<Session, JcrSession>();
+            caches.put(this, cache);
+        }
+
+        JcrSession wrapped = cache.get(session);
+        if (wrapped == null) {
+            wrapped = wrapSession(session);
+            cache.put(session, wrapped);
+        }
+        return wrapped;
     }
 
     public JcrSession wrapSession(Session session) {
@@ -399,7 +477,42 @@ public abstract class Brix {
     }
 
     public final Collection<Plugin> getPlugins() {
-        return config.getRegistry().lookupCollection(Plugin.POINT);
+        return getPluginCache().plugins;
+    }
+
+    private PluginCache getPluginCache() {
+        PluginCache cache = pluginCache;
+        if (cache == null) {
+            synchronized (this) {
+                cache = pluginCache;
+                if (cache == null) {
+                    cache = new PluginCache(config.getRegistry().lookupCollection(Plugin.POINT));
+                    // Publish the list and ID map together, only after both are complete.
+                    pluginCache = cache;
+                }
+            }
+        }
+        return cache;
+    }
+
+    private void invalidatePluginCache() {
+        synchronized (this) {
+            pluginCache = null;
+        }
+    }
+
+    private static final class PluginCache {
+        private final List<Plugin> plugins;
+        private final Map<String, Plugin> byId;
+
+        private PluginCache(Collection<Plugin> plugins) {
+            this.plugins = List.copyOf(plugins);
+            Map<String, Plugin> byId = new HashMap<String, Plugin>(this.plugins.size());
+            for (Plugin plugin : this.plugins) {
+                byId.putIfAbsent(plugin.getId(), plugin);
+            }
+            this.byId = Collections.unmodifiableMap(byId);
+        }
     }
 
     public HttpsConfig getHttpsConfig() {

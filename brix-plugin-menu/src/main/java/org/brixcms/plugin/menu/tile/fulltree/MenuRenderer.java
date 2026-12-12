@@ -26,6 +26,7 @@ import org.brixcms.plugin.menu.Menu.ChildEntry;
 import org.brixcms.plugin.menu.tile.AbstractMenuRenderer;
 import org.brixcms.plugin.site.SitePlugin;
 
+import java.io.Serial;
 import java.util.List;
 import java.util.Set;
 
@@ -35,6 +36,7 @@ import java.util.Set;
  * @author igor.vaynberg
  */
 public class MenuRenderer extends AbstractMenuRenderer {
+    @Serial
     private static final long serialVersionUID = 1L;
 
     /**
@@ -65,10 +67,15 @@ public class MenuRenderer extends AbstractMenuRenderer {
         }
         response.write(">");
         List<ChildEntry> childEntryList = menu.getRoot().getChildren();
+        if (childEntryList.isEmpty()) {
+            response.write("</ul>");
+            return;
+        }
         ChildEntry firstEntry = childEntryList.get(0);
         ChildEntry lastEntry = childEntryList.get(childEntryList.size() - 1);
+        Set<ChildEntry> selectedItems = getSelectedItems(menu);
         for (ChildEntry entry : childEntryList) {
-            renderEntry(entry, adapter, response, getSelectedItems(menu), firstEntry.equals(entry), lastEntry.equals(entry));
+            renderEntry(entry, adapter, response, selectedItems, firstEntry.equals(entry), lastEntry.equals(entry));
         }
         response.write("</ul>");
     }

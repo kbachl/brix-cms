@@ -15,6 +15,7 @@
 package org.brixcms.markup;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -22,20 +23,56 @@ import static org.junit.Assert.fail;
 import java.util.List;
 import java.util.Map;
 
+import org.apache.wicket.markup.Markup;
+import org.apache.wicket.markup.html.basic.Label;
+import org.apache.wicket.util.tester.WicketTester;
 import org.brixcms.markup.tag.ComponentTag;
 import org.brixcms.markup.tag.Tag;
 import org.brixcms.markup.tag.simple.SimpleTag;
 import org.brixcms.markup.tag.simple.SimpleText;
+import org.brixcms.plugin.site.page.tile.TileTag;
 import org.easymock.EasyMock;
 import org.junit.Test;
 
 public class MarkupRendererTest {
     @Test
+    public void letsWicketGenerateIdsOnlyForIncompatibleTileNames() {
+        WicketTester tester = new WicketTester();
+        try {
+            for (String name : List.of("Uhr_ä.1-2", "clock+1", "time@home", "zeit 1")) {
+                TileTag tile = new TileTag("div", Tag.Type.OPEN, Map.of("id", name), null, name);
+                String componentId = MarkupHelper.getComponentID(tile);
+                MarkupRenderer renderer = new MarkupRenderer(List.of(tile, new SimpleTag("div", Tag.Type.CLOSE, null)), null) {
+                    @Override
+                    void postprocessTagAttributes(Tag tag, Map<String, String> attributes) {
+                        attributes.put("wicket:id", componentId);
+                    }
+                };
+                Label label = new Label(componentId, name);
+                label.setOutputMarkupId(true);
+                tester.startComponentInPage(label, Markup.of("<html><body>" + renderer.render() + "</body></html>"));
+
+                String htmlId = tester.getTagByWicketId(componentId).getAttribute("id");
+                if ("Uhr_ä.1-2".equals(name)) {
+                    assertEquals(name, htmlId);
+                } else {
+                    assertNotEquals(name, htmlId);
+                    assertEquals(label.getMarkupId(), htmlId);
+                }
+                assertEquals(name, tile.getTileName());
+                assertEquals(name, tile.getAttributeMap().get("id"));
+            }
+        } finally {
+            tester.destroy();
+        }
+    }
+
+    @Test
     public void rendersOrdinaryTagsWithoutPostprocessing() {
         MarkupRenderer renderer = new MarkupRenderer(List.of(
                 new SimpleTag("div", Tag.Type.OPEN, Map.of("class", "content")),
                 new SimpleText("Hello"),
-                new SimpleTag("br", Tag.Type.OPEN_CLOSE, Map.of()),
+                new SimpleTag("br", Tag.Type.OPEN_CLOSE, Map.of("id", "part+1")),
                 new SimpleTag("div", Tag.Type.CLOSE, Map.of())), "<!DOCTYPE html>") {
             @Override
             void postprocessTagAttributes(Tag tag, Map<String, String> attributes) {
@@ -43,7 +80,7 @@ public class MarkupRendererTest {
             }
         };
 
-        assertEquals("<!DOCTYPE html><div class=\"content\">Hello<br /></div>", renderer.render());
+        assertEquals("<!DOCTYPE html><div class=\"content\">Hello<br id=\"part+1\" /></div>", renderer.render());
     }
 
     @Test

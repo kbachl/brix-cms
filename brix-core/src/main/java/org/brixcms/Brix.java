@@ -60,6 +60,7 @@ import org.brixcms.plugin.site.webdav.RulesNode;
 import org.brixcms.registry.ExtensionPointRegistry;
 import org.brixcms.web.BrixExtensionStringResourceLoader;
 import org.brixcms.web.BrixRequestMapper;
+import org.brixcms.web.admin.res.AdminPanelResources;
 import org.brixcms.web.nodepage.BrixNodeRequestHandler;
 import org.brixcms.web.nodepage.BrixNodeWebPage;
 import org.brixcms.web.nodepage.BrixPageParameters;
@@ -286,6 +287,7 @@ public abstract class Brix {
         application.getComponentInitializationListeners().add(component -> {
             if (component instanceof AbstractGrid<?, ?, ?> grid) {
                 grid.setUseYui(true);
+                grid.add(AdminPanelResources.GRID_EDIT_KEYS);
             }
         });
 

@@ -101,6 +101,8 @@ public class BrixApplicationTest {
         String html = tester.getLastResponse().getDocument();
         assertTrue(html.contains("wicket-ajax"));
         assertTrue(html.contains("yahoo"));
+        assertTrue(html.contains("res/script.js"));
+        assertTrue(html.indexOf("grid-edit-keys.js") > html.indexOf("res/script.js"));
         assertFalse(html.contains("jquery"));
         assertFalse(html.contains("script-jq"));
         assertFalse(html.lines().anyMatch(line -> line.contains("<script") && line.contains("bootstrap")));

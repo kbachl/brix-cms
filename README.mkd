@@ -56,6 +56,7 @@ position-cookie APIs are gone. Existing serialized Wicket pages must be discarde
 
 Run the additional keyboard regression check with `node brix-core/src/test/js/modal-dialog-focus-test.cjs`.
 Run the dialog placement and selection check with `node brix-core/src/test/js/modal-dialog-mount-test.cjs`.
+Run the grid keyboard check with `node brix-core/src/test/js/grid-edit-keys-test.cjs`.
 
 Community
 ---------

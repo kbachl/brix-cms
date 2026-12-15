@@ -83,6 +83,12 @@ public abstract class MarkupRenderer {
             if (tag instanceof ComponentTag) {
                 attributeMap = new HashMap<>(attributeMap);
                 postprocessTagAttributes(tag, attributeMap);
+                // Tile names can contain characters Wicket 11 rejects in markup IDs.
+                String id = attributeMap.get("id");
+                if (id != null && attributeMap.containsKey("wicket:id")
+                        && id.codePoints().anyMatch(c -> !Character.isLetterOrDigit(c) && "_-.".indexOf(c) < 0)) {
+                    attributeMap.remove("id");
+                }
             }
             for (Entry<String, String> e : attributeMap.entrySet()) {
                 builder.append(" ");

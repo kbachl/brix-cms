@@ -46,7 +46,7 @@
 
 	<properties>
 		<!-- brix version is now set here -->
-		<revision>11.0.0</revision>
+		<revision>11.1.0</revision>
 		<changelist></changelist>
 
 		<maven.compiler.release>25</maven.compiler.release>

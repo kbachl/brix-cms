@@ -58,7 +58,7 @@
 		<deployment.disabled>false</deployment.disabled>
 		<sources.disabled>false</sources.disabled>
 
-		<wicket.version>11.0.0</wicket.version>
+		<wicket.version>11.1.0</wicket.version>
 		<inmethod.grid.version>11.0.0</inmethod.grid.version>
 		<jetty.version>12.1.16</jetty.version>
 		<htmllexer.version>2.1</htmllexer.version>
@@ -229,9 +229,8 @@
 			<!--+ | WICKET + -->
 			<dependency>
 				<groupId>org.apache.wicket</groupId>
-				<artifactId>wicket</artifactId>
+				<artifactId>wicket-core</artifactId>
 				<version>${wicket.version}</version>
-				<type>pom</type>
 				<exclusions>
 					<exclusion>
 						<groupId>log4j</groupId>
